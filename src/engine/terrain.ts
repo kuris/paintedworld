@@ -24,7 +24,50 @@ export function isOnPath(x: number, z: number, config: PaintingWorldConfig): boo
   return distToPath(x, z, config.terrain.pathPoints) < config.terrain.pathWidth * 0.65
 }
 
-export function buildTerrain(config: PaintingWorldConfig): THREE.Group {
+export interface TerrainSystem {
+  group: THREE.Group
+  update: (time: number) => void
+}
+
+const WATER_VERT = `
+uniform float u_time;
+varying vec2 vUv;
+varying vec3 vWorldPos;
+void main() {
+  vUv = uv;
+  vec3 p = position;
+  p.y += sin(p.x * 0.45 + u_time * 1.3) * 0.035 + cos(p.z * 0.55 - u_time * 1.1) * 0.035;
+  vec4 wp = modelMatrix * vec4(p, 1.0);
+  vWorldPos = wp.xyz;
+  gl_Position = projectionMatrix * viewMatrix * wp;
+}
+`
+
+const WATER_FRAG = `
+uniform float u_time;
+uniform vec3 u_waterSurface;
+uniform vec3 u_waterDeep;
+uniform vec3 u_skyReflect;
+varying vec2 vUv;
+varying vec3 vWorldPos;
+
+void main() {
+  float ripple1 = sin(vWorldPos.x * 0.8 + vWorldPos.z * 0.5 + u_time * 1.4);
+  float ripple2 = cos(vWorldPos.x * 0.5 - vWorldPos.z * 0.9 - u_time * 1.1);
+  float wave = 0.5 + 0.5 * (ripple1 * 0.5 + ripple2 * 0.5);
+
+  vec3 col = mix(u_waterDeep, u_waterSurface, 0.35 + 0.55 * wave);
+  // Impressionist sky & willow reflection shimmer
+  col = mix(col, u_skyReflect, smoothstep(0.55, 0.95, wave) * 0.38);
+
+  // Soft edge fade
+  float dist = length(vUv - 0.5) * 2.0;
+  float alpha = smoothstep(1.0, 0.72, dist) * 0.88;
+  gl_FragColor = vec4(col, alpha);
+}
+`
+
+export function buildTerrain(config: PaintingWorldConfig): TerrainSystem {
   const group = new THREE.Group()
   const { size, segments, heightAt, pathPoints, pathWidth } = config.terrain
   const { palette } = config
@@ -122,5 +165,34 @@ export function buildTerrain(config: PaintingWorldConfig): THREE.Group {
   stones.receiveShadow = true
   group.add(stones)
 
-  return group
+  // Optional Impressionist Water Pond
+  let waterUniforms: { u_time: { value: number } } | null = null
+  if (config.terrain.water?.enabled) {
+    const w = config.terrain.water
+    const waterGeo = new THREE.PlaneGeometry(w.radiusX * 2, w.radiusZ * 2, 48, 48)
+    waterGeo.rotateX(-Math.PI / 2)
+    waterUniforms = { u_time: { value: 0 } }
+    const waterMat = new THREE.ShaderMaterial({
+      vertexShader: WATER_VERT,
+      fragmentShader: WATER_FRAG,
+      uniforms: {
+        u_time: waterUniforms.u_time,
+        u_waterSurface: { value: new THREE.Color(palette.waterSurface ?? '#5b9ea6') },
+        u_waterDeep: { value: new THREE.Color(palette.waterDeep ?? '#2b5968') },
+        u_skyReflect: { value: new THREE.Color(palette.skySwirl) },
+      },
+      transparent: true,
+      depthWrite: false,
+    })
+    const waterMesh = new THREE.Mesh(waterGeo, waterMat)
+    waterMesh.position.set(w.centerX, w.level, w.centerZ)
+    group.add(waterMesh)
+  }
+
+  return {
+    group,
+    update(time: number) {
+      if (waterUniforms) waterUniforms.u_time.value = time
+    },
+  }
 }

@@ -1,0 +1,29 @@
+{
+  "preset": "impasto",
+  "intensity": 0.79,
+  "quality": "high",
+  "brushSize": 1.0,
+  "brushDirection": 0.0,
+  "brushDensity": 1.0,
+  "paintRoughness": 0.96,
+  "impastoDepth": 0.85,
+  "canvasTexture": 0.5,
+  "colorMixing": 0.72,
+  "silhouetteSoftness": 0.6,
+  "shadowTint": "#1b2e63",
+  "bloomStrength": 0.65,
+  "saturation": 1.12,
+  "brightness": 1.0,
+  "contrast": 1.04,
+  "noiseStrength": 0.25,
+  "regions": {
+    "sky": { "intensity": 0.85 },
+    "terrain": { "intensity": 0.8 },
+    "buildings": { "intensity": 0.8 },
+    "trees": { "intensity": 0.85 },
+    "flora": { "intensity": 0.75 },
+    "water": { "intensity": 0.0 },
+    "character": { "intensity": 0.78 },
+    "other": { "intensity": 0.75 }
+  }
+}

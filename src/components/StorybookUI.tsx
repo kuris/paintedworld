@@ -24,6 +24,8 @@ interface Props {
   onSavePostcard: () => void
   onToggleOriginal: () => void
   onToggleAbout: () => void
+  onOpenGallery: () => void
+  onOpenEditor: () => void
   onInteract: (spot: InteractionSpot) => void
   onCloseStory: () => void
   onJoystick: (x: number, y: number) => void
@@ -64,6 +66,8 @@ export const StorybookUI: React.FC<Props> = ({
   onSavePostcard,
   onToggleOriginal,
   onToggleAbout,
+  onOpenGallery,
+  onOpenEditor,
   onInteract,
   onCloseStory,
   onJoystick,
@@ -123,6 +127,14 @@ export const StorybookUI: React.FC<Props> = ({
             onClick={onToggleAutoWalk}
           >
             {autoWalk ? '산책 중' : '자동 산책'}
+          </button>
+
+          <button className="pill-btn" onClick={onOpenGallery}>
+            갤러리
+          </button>
+
+          <button className="pill-btn" onClick={onOpenEditor}>
+            World Maker
           </button>
 
           <button className="pill-btn" onClick={onClassicView}>

@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PaintedWorld World Package Schema",
+  "type": "object",
+  "required": ["schemaVersion", "id", "title", "artist", "year", "seed", "rendering", "environment", "player"],
+  "properties": {
+    "schemaVersion": { "type": "string", "const": "1.0" },
+    "id": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+    "title": { "type": "string", "minLength": 1 },
+    "artist": { "type": "string", "minLength": 1 },
+    "year": { "type": "integer" },
+    "seed": { "type": "integer" },
+    "theme": { "type": "string" },
+    "description": { "type": "string" },
+    "artworkImage": { "type": "string" },
+    "thumbnailImage": { "type": "string" },
+    "rendering": {
+      "type": "object",
+      "required": ["preset", "intensity"],
+      "properties": {
+        "preset": { "type": "string", "enum": ["classic", "storybook", "oil", "impasto"] },
+        "intensity": { "type": "number", "minimum": 0, "maximum": 1 },
+        "quality": { "type": "string", "enum": ["low", "medium", "high", "ultra"] }
+      }
+    },
+    "environment": {
+      "type": "object",
+      "required": ["time", "weather", "sky", "wind"],
+      "properties": {
+        "time": { "type": "string", "enum": ["day", "twilight", "night"] },
+        "weather": { "type": "string" },
+        "sky": { "type": "string", "enum": ["painterly-swirling", "impressionist-day"] },
+        "wind": { "type": "number", "minimum": 0 }
+      }
+    },
+    "player": {
+      "type": "object",
+      "required": ["defaultCamera", "walkSpeed", "runSpeed"],
+      "properties": {
+        "defaultCamera": { "type": "string", "enum": ["third", "first", "scenic"] },
+        "walkSpeed": { "type": "number", "minimum": 0.5 },
+        "runSpeed": { "type": "number", "minimum": 1 }
+      }
+    }
+  }
+}

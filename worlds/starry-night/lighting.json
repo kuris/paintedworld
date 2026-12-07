@@ -1,0 +1,10 @@
+{
+  "ambientColor": "#6c93db",
+  "ambientIntensity": 1.05,
+  "hemiSky": "#5a8ee8",
+  "hemiGround": "#344d7a",
+  "hemiIntensity": 1.0,
+  "moonColor": "#ffe49e",
+  "moonIntensity": 1.35,
+  "fogDensity": 0.0072
+}

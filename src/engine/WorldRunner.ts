@@ -5,7 +5,7 @@ import { buildStorybookCharacter } from './character'
 import { resolveCollisions } from './collision'
 import { buildSky } from './sky'
 import { buildTerrain } from './terrain'
-import type { CameraMode, InteractionSpot, PaintingWorldConfig, RenderStyle } from './types'
+import type { CameraMode, InteractionSpot, PaintingWorldConfig, QualityPreset, RenderStyle } from './types'
 import { buildVegetation } from './vegetation'
 import { buildVillage } from './village'
 import { impastoUniforms } from './impastoShader'
@@ -115,9 +115,16 @@ export class WorldRunner {
     const village = buildVillage(config)
     const vegetation = buildVegetation(config)
     const atmosphere = buildAtmosphere(config)
-    const character = buildStorybookCharacter()
+    const character = buildStorybookCharacter(config.character)
 
-    this.scene.add(sky.group, terrain, village.group, vegetation.group, atmosphere.group, character.group)
+    this.scene.add(sky.group, terrain.group, village.group, vegetation.group, atmosphere.group, character.group)
+
+    this.renderStyle = config.rendering.preset
+    this.intensity01 = config.rendering.intensity
+    this.postProcessor.setStyle(this.renderStyle)
+    this.postProcessor.setIntensity(this.intensity01)
+    impastoUniforms.u_impasto.value = this.renderStyle === 'impasto' ? this.intensity01 : 0.0
+    this.cameraMode = config.player.defaultCamera
 
     const colliders = [...village.colliders, ...vegetation.colliders]
     this.audio = new WorldAudio(config)
@@ -185,7 +192,7 @@ export class WorldRunner {
             .addScaledVector(forward, moveY)
             .addScaledVector(right, moveX)
             .normalize()
-          speed = isRunning ? 8.2 : 4.6
+          speed = isRunning ? config.player.runSpeed : config.player.walkSpeed
           this.playerPos.x += dir.x * speed * dt
           this.playerPos.z += dir.z * speed * dt
           const targetYaw = Math.atan2(dir.x, dir.z)
@@ -212,7 +219,25 @@ export class WorldRunner {
         }
 
         resolveCollisions(this.playerPos, 0.55, colliders, config.terrain.size * 0.5)
-        const groundY = config.terrain.heightAt(this.playerPos.x, this.playerPos.z)
+        let groundY = config.terrain.heightAt(this.playerPos.x, this.playerPos.z)
+        if (config.terrain.water?.enabled && groundY < config.terrain.water.level - 0.15) {
+          groundY = config.terrain.water.level - 0.15
+        }
+        // Walk smoothly over arched bridges
+        for (const b of config.buildings) {
+          if (b.kind === 'bridge') {
+            const cosR = Math.cos(-b.rotationY)
+            const sinR = Math.sin(-b.rotationY)
+            const lx = (this.playerPos.x - b.x) * cosR - (this.playerPos.z - b.z) * sinR
+            const lz = (this.playerPos.x - b.x) * sinR + (this.playerPos.z - b.z) * cosR
+            const sc = b.scale ?? 1.0
+            if (Math.abs(lx) <= 7.1 * sc && Math.abs(lz) <= 1.45 * sc) {
+              const t = lx / (14.0 * sc)
+              const bridgeY = config.terrain.heightAt(b.x, b.z) + Math.cos(t * Math.PI) * 1.65 * sc + 0.08
+              if (bridgeY > groundY) groundY = bridgeY
+            }
+          }
+        }
         this.playerPos.y += (groundY - this.playerPos.y) * Math.min(1, dt * 14)
 
         if (speed > 0.5) {
@@ -288,6 +313,7 @@ export class WorldRunner {
       // Animate living painting world
       this.elapsedTime = elapsed
       sky.update(elapsed, dt)
+      terrain.update(elapsed)
       village.update(elapsed, this.playerPos)
       vegetation.update(elapsed)
       atmosphere.update(elapsed, dt)
@@ -351,6 +377,14 @@ export class WorldRunner {
     this.intensity01 = Math.max(0, Math.min(1, percent / 100))
     this.postProcessor.setIntensity(this.intensity01)
     impastoUniforms.u_impasto.value = this.renderStyle === 'impasto' ? this.intensity01 : 0.0
+  }
+
+  setQualityPreset(quality: QualityPreset): void {
+    const dpr =
+      quality === 'low' ? 0.75 : quality === 'medium' ? 1.0 : quality === 'high' ? Math.min(window.devicePixelRatio, 1.5) : Math.min(window.devicePixelRatio, 2.0)
+    this.renderer.setPixelRatio(dpr)
+    this.renderer.setSize(this.container.clientWidth, this.container.clientHeight)
+    this.postProcessor.setSize(this.container.clientWidth, this.container.clientHeight)
   }
 
   capturePostcard(): string {

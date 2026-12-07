@@ -1,0 +1,6 @@
+{
+  "artworkSource": "The Museum of Modern Art (MoMA) Public Domain Archive — Vincent van Gogh, The Starry Night (1889)",
+  "copyrightStatus": "Public Domain (Author died 1890)",
+  "audioLicense": "Local project procedural/royalty-free OGG audio assets reused from starrynight3d",
+  "engineLibraries": ["three (MIT)", "react (MIT)", "vite (MIT)"]
+}

@@ -239,7 +239,8 @@ export function buildSky(config: PaintingWorldConfig): SkySystem {
   )
   group.add(dome)
 
-  // 2. Luminous Crescent Moon + Irregular Painterly Halo
+  // 2. Moon / Sun depending on sky style
+  const isDay = sky.style === 'impressionist-day'
   const moonGroup = new THREE.Group()
   const [mx, my, mz] = sky.moonPosition
   moonGroup.position.set(mx, my, mz)
@@ -252,23 +253,26 @@ export function buildSky(config: PaintingWorldConfig): SkySystem {
       blending: THREE.AdditiveBlending,
       depthWrite: false,
       fog: false,
-      opacity: 0.9,
+      opacity: isDay ? 0.65 : 0.9,
     })
   )
-  moonHalo.scale.set(27, 27, 1)
+  moonHalo.scale.set(isDay ? 22 : 27, isDay ? 22 : 27, 1)
   moonGroup.add(moonHalo)
 
-  const crescentTex = createCrescentMoonTexture(palette.moonGold)
-  const moonSprite = new THREE.Sprite(
-    new THREE.SpriteMaterial({
-      map: crescentTex,
-      transparent: true,
-      depthWrite: false,
-      fog: false,
-    })
-  )
-  moonSprite.scale.set(12.2, 12.2, 1)
-  moonGroup.add(moonSprite)
+  let moonSprite: THREE.Sprite | null = null
+  if (!isDay) {
+    const crescentTex = createCrescentMoonTexture(palette.moonGold)
+    moonSprite = new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        map: crescentTex,
+        transparent: true,
+        depthWrite: false,
+        fog: false,
+      })
+    )
+    moonSprite.scale.set(12.2, 12.2, 1)
+    moonGroup.add(moonSprite)
+  }
   group.add(moonGroup)
 
   // 3. 11 Hero Starry Night Stars (irregular overlapping golden/cream/yellow brush dabs)
@@ -290,21 +294,23 @@ export function buildSky(config: PaintingWorldConfig): SkySystem {
     [32, 44, -42, 9.4],
   ]
   const heroSprites: Array<{ sprite: THREE.Sprite; baseScale: number; phase: number }> = []
-  heroStarCoords.forEach(([sx, sy, sz, size], idx) => {
-    const sp = new THREE.Sprite(
-      new THREE.SpriteMaterial({
-        map: starTexs[idx % starTexs.length],
-        transparent: true,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-        fog: false,
-      })
-    )
-    sp.position.set(sx, sy, sz)
-    sp.scale.set(size, size, 1)
-    group.add(sp)
-    heroSprites.push({ sprite: sp, baseScale: size, phase: idx * 0.9 })
-  })
+  if (!isDay) {
+    heroStarCoords.forEach(([sx, sy, sz, size], idx) => {
+      const sp = new THREE.Sprite(
+        new THREE.SpriteMaterial({
+          map: starTexs[idx % starTexs.length],
+          transparent: true,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+          fog: false,
+        })
+      )
+      sp.position.set(sx, sy, sz)
+      sp.scale.set(size, size, 1)
+      group.add(sp)
+      heroSprites.push({ sprite: sp, baseScale: size, phase: idx * 0.9 })
+    })
+  }
 
   // 4. Soft Painterly Secondary Stars
   const smallStarTex = createGlowTexture('rgba(255, 244, 194, 0.95)', 'rgba(247, 208, 90, 0.25)')
@@ -339,6 +345,7 @@ export function buildSky(config: PaintingWorldConfig): SkySystem {
     fog: false,
   })
   const starPoints = new THREE.Points(starGeo, starMat)
+  starPoints.visible = !isDay && sky.starCount > 0
   group.add(starPoints)
 
   // 5. Soft Gouache Cloud Wisps

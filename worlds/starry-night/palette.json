@@ -1,0 +1,20 @@
+{
+  "skyDeep": "#112b6e",
+  "skyMid": "#1d4b9c",
+  "skySwirl": "#4d8fe0",
+  "starGold": "#ffe57a",
+  "moonGold": "#ffcb47",
+  "hillDark": "#1e3d6e",
+  "hillMid": "#25586b",
+  "hillLight": "#3c786c",
+  "pathEarth": "#9a8466",
+  "cypressDark": "#123b34",
+  "cypressMid": "#1f5948",
+  "oliveLeaf": "#457359",
+  "cottageWall": "#8b99b5",
+  "cottageRoof": "#263d6b",
+  "windowWarm": "#ffd566",
+  "churchWall": "#9aa8c4",
+  "churchRoof": "#223663",
+  "fogColor": "#1d3c7a"
+}

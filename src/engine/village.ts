@@ -347,6 +347,60 @@ function makeLantern(glowColor: string): { mesh: THREE.Group; bulbMat: THREE.Mes
   return { mesh: g, bulbMat }
 }
 
+function makeJapaneseBridge(spec: BuildingSpec, config: PaintingWorldConfig): THREE.Group {
+  const g = new THREE.Group()
+  const bridgeColor = config.palette.bridgeGreen ?? '#4c8c6c'
+  const woodMat = makeGouacheMaterial(bridgeColor, '#33664d', 'paper', {
+    shadowBounceHex: '#2c4f6b',
+    shadowBounceIntensity: 0.25,
+  })
+  const deckMat = makeGouacheMaterial('#789c7e', '#4c7356', 'paper', {
+    shadowBounceHex: '#2c4f6b',
+    shadowBounceIntensity: 0.25,
+  })
+
+  const span = 14.0
+  const width = 2.6
+  const planks = 18
+  for (let i = 0; i < planks; i++) {
+    const t = i / (planks - 1) - 0.5
+    const x = t * span
+    const archY = Math.cos(t * Math.PI) * 1.65
+    const slope = -Math.sin(t * Math.PI) * 0.34
+
+    const plank = new THREE.Mesh(new THREE.BoxGeometry(span / planks + 0.08, 0.16, width), deckMat)
+    plank.position.set(x, archY, 0)
+    plank.rotation.z = slope
+    plank.castShadow = true
+    plank.receiveShadow = true
+    g.add(plank)
+
+    // Vertical railing posts every 3 planks
+    if (i % 3 === 0 || i === planks - 1) {
+      for (const rz of [-width * 0.46, width * 0.46]) {
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.05, 0.14), woodMat)
+        post.position.set(x, archY + 0.52, rz)
+        g.add(post)
+      }
+    }
+  }
+
+  // Curved handrails on both sides
+  for (const rz of [-width * 0.46, width * 0.46]) {
+    const curvePts: THREE.Vector3[] = []
+    for (let i = 0; i <= 16; i++) {
+      const t = i / 16 - 0.5
+      curvePts.push(new THREE.Vector3(t * span, Math.cos(t * Math.PI) * 1.65 + 1.0, rz))
+    }
+    const railCurve = new THREE.CatmullRomCurve3(curvePts)
+    const railGeo = new THREE.TubeGeometry(railCurve, 20, 0.075, 6, false)
+    g.add(new THREE.Mesh(railGeo, woodMat))
+  }
+
+  g.scale.setScalar(spec.scale ?? 1.0)
+  return g
+}
+
 export function buildVillage(config: PaintingWorldConfig): VillageSystem {
   const group = new THREE.Group()
   const colliders: CircleCollider[] = []
@@ -361,6 +415,8 @@ export function buildVillage(config: PaintingWorldConfig): VillageSystem {
 
     if (spec.kind === 'church') {
       obj = makeChurch(spec)
+    } else if (spec.kind === 'bridge') {
+      obj = makeJapaneseBridge(spec, config)
     } else if (spec.kind === 'cottage') {
       const c = makeCottage(spec, cottageIdx++, config)
       obj = c.mesh
@@ -373,16 +429,18 @@ export function buildVillage(config: PaintingWorldConfig): VillageSystem {
       lanterns.push(l.bulbMat)
     }
 
-    obj.position.set(spec.x, y - 0.1, spec.z)
+    obj.position.set(spec.x, spec.kind === 'bridge' ? y : y - 0.1, spec.z)
     obj.rotation.y = spec.rotationY
     group.add(obj)
 
-    colliders.push({
-      id: spec.id,
-      x: spec.x,
-      z: spec.z,
-      radius: spec.collisionRadius,
-    })
+    if (spec.collisionRadius > 0) {
+      colliders.push({
+        id: spec.id,
+        x: spec.x,
+        z: spec.z,
+        radius: spec.collisionRadius,
+      })
+    }
   }
 
   return {

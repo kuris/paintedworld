@@ -1,0 +1,9 @@
+{
+  "musicUrl": "/assets/audio/village.ogg",
+  "windUrl": "/assets/audio/wind.ogg",
+  "footstepUrl": "/assets/audio/footsteps.ogg",
+  "ambienceUrl": "/assets/audio/night_ambience.ogg",
+  "chimeUrl": "/assets/audio/star_restore.ogg",
+  "musicVolume": 0.34,
+  "sfxVolume": 0.24
+}

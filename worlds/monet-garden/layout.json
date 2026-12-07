@@ -1,0 +1,39 @@
+{
+  "buildings": [
+    { "id": "japanese-bridge", "kind": "bridge", "x": 0, "z": -6, "rotationY": 0.08, "scale": 1.18, "collisionRadius": 0 },
+    { "id": "bench-pond", "kind": "bench", "x": -11, "z": 10, "rotationY": 0.55, "scale": 1.0, "collisionRadius": 1.1 },
+    { "id": "bench-willow", "kind": "bench", "x": 14, "z": -14, "rotationY": -2.2, "scale": 1.0, "collisionRadius": 1.1 }
+  ],
+  "cypresses": [],
+  "oliveTrees": [
+    { "x": -22, "z": 8, "scale": 1.2 },
+    { "x": 22, "z": 10, "scale": 1.15 },
+    { "x": 24, "z": -18, "scale": 1.25 },
+    { "x": -24, "z": -18, "scale": 1.2 }
+  ],
+  "willows": [
+    { "x": -15, "z": -2, "height": 9.5, "radius": 3.4 },
+    { "x": 15, "z": -2, "height": 10.2, "radius": 3.6 },
+    { "x": -12, "z": -17, "height": 8.8, "radius": 3.2 },
+    { "x": 12, "z": -18, "height": 9.2, "radius": 3.3 }
+  ],
+  "bushes": [
+    { "x": -9, "z": 13, "scale": 1.1 },
+    { "x": 9, "z": 12, "scale": 1.2 },
+    { "x": -16, "z": 5, "scale": 1.0 },
+    { "x": 16, "z": 4, "scale": 1.15 },
+    { "x": -6, "z": -20, "scale": 1.2 },
+    { "x": 5, "z": -21, "scale": 1.1 }
+  ],
+  "waterLilies": [
+    { "x": -5.5, "z": -1.5, "scale": 1.1, "flowerColor": "#f7a8be" },
+    { "x": -3.2, "z": -9.8, "scale": 1.0, "flowerColor": "#fff3d6" },
+    { "x": 4.5, "z": -10.5, "scale": 1.2, "flowerColor": "#f598b3" },
+    { "x": 6.8, "z": -1.8, "scale": 0.95, "flowerColor": "#fff7e3" },
+    { "x": -8.2, "z": -8.5, "scale": 1.05, "flowerColor": "#ffc2d1" },
+    { "x": 9.0, "z": -7.8, "scale": 1.15, "flowerColor": "#fff0cc" },
+    { "x": -1.8, "z": -2.2, "scale": 0.9, "flowerColor": "#f7b5c8" },
+    { "x": 2.4, "z": -11.4, "scale": 1.0, "flowerColor": "#fff5db" }
+  ],
+  "grassCount": 7200
+}

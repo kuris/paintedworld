@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { makeGouacheMaterial } from './gouache'
+import type { CharacterConfig } from './types'
 
 export interface StorybookCharacter {
   group: THREE.Group
@@ -7,17 +8,16 @@ export interface StorybookCharacter {
 }
 
 /**
- * Cozy storybook traveler with hand-painted gouache cobalt cloak, ochre scarf,
- * rounded hat, and a tiny warm hand lantern.
+ * Cozy storybook traveler with customizable gouache outfit and optional hand lantern.
  */
-export function buildStorybookCharacter(): StorybookCharacter {
+export function buildStorybookCharacter(cfg?: CharacterConfig): StorybookCharacter {
   const group = new THREE.Group()
 
-  const cloakMat = makeGouacheMaterial('#2d588a', '#1d3c66', 'paper', {
+  const cloakMat = makeGouacheMaterial(cfg?.cloakColor ?? '#2d588a', cfg?.cloakAccent ?? '#1d3c66', 'paper', {
     shadowBounceHex: '#20366e',
     shadowBounceIntensity: 0.32,
   })
-  const scarfMat = makeGouacheMaterial('#edc05c', '#c79332', 'paper', {
+  const scarfMat = makeGouacheMaterial(cfg?.scarfColor ?? '#edc05c', '#c79332', 'paper', {
     shadowBounceHex: '#3b375c',
     shadowBounceIntensity: 0.25,
   })
@@ -25,7 +25,7 @@ export function buildStorybookCharacter(): StorybookCharacter {
     shadowBounceHex: '#323e6b',
     shadowBounceIntensity: 0.25,
   })
-  const hatMat = makeGouacheMaterial('#233a63', '#162747', 'paper', {
+  const hatMat = makeGouacheMaterial(cfg?.hatColor ?? '#233a63', '#162747', 'paper', {
     shadowBounceHex: '#1c2f5e',
     shadowBounceIntensity: 0.3,
   })
@@ -74,17 +74,23 @@ export function buildStorybookCharacter(): StorybookCharacter {
   crown.position.y = 1.62
   bodyGroup.add(crown)
 
-  // Tiny warm lantern carried on the right side
+  // Tiny warm lantern carried on the right side (when enabled)
   const lanternBulb = new THREE.Mesh(
     new THREE.SphereGeometry(0.085, 8, 8),
     new THREE.MeshBasicMaterial({ color: '#ffd975' })
   )
   lanternBulb.position.set(0.36, 0.72, 0.22)
+  const hasLantern = cfg?.hasLantern ?? true
+  lanternBulb.visible = hasLantern
   bodyGroup.add(lanternBulb)
 
-  const lanternLight = new THREE.PointLight('#ffcf66', 0.9, 6.5, 1.8)
-  lanternLight.position.set(0.36, 0.72, 0.22)
-  bodyGroup.add(lanternLight)
+  if (hasLantern) {
+    const lanternLight = new THREE.PointLight('#ffcf66', 0.9, 6.5, 1.8)
+    lanternLight.position.set(0.36, 0.72, 0.22)
+    bodyGroup.add(lanternLight)
+  }
+
+  if (cfg?.scale) group.scale.setScalar(cfg.scale)
 
   return {
     group,

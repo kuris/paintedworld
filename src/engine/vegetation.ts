@@ -104,9 +104,9 @@ function createGrassTuftGeometry(): THREE.BufferGeometry {
 export function buildVegetation(config: PaintingWorldConfig): VegetationSystem {
   const group = new THREE.Group()
   const colliders: CircleCollider[] = []
-  const { heightAt, size } = config.terrain
+  const { heightAt, size, water } = config.terrain
   const { palette } = config
-  const rand = makeSeededRandom(1889)
+  const rand = makeSeededRandom(config.seed ?? 1889)
 
   // 1. Organic Flame-Curve Van Gogh Cypress Trees
   const cypressGroups: Array<{ mesh: THREE.Group; baseRotZ: number; phase: number; swayAmp: number }> = []
@@ -207,6 +207,92 @@ export function buildVegetation(config: PaintingWorldConfig): VegetationSystem {
     })
   })
 
+  // 2b. Weeping Willow Trees (drooping Monet-garden foliage)
+  const willowMat = makeGouacheMaterial('#54875e', '#3a6646', 'foliage', {
+    shadowBounceHex: '#2f5266',
+    shadowBounceIntensity: 0.3,
+  })
+  const willowCurtains: Array<{ mesh: THREE.Group; phase: number }> = []
+  ;(config.willows ?? []).forEach((spec, idx) => {
+    const wg = new THREE.Group()
+    const baseY = heightAt(spec.x, spec.z)
+    wg.position.set(spec.x, baseY - 0.1, spec.z)
+
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.4, spec.height * 0.55, 8), trunkMat)
+    trunk.position.y = spec.height * 0.27
+    trunk.castShadow = true
+    wg.add(trunk)
+
+    const canopy = new THREE.Group()
+    canopy.position.y = spec.height * 0.62
+    for (let f = 0; f < 10; f++) {
+      const a = (f / 10) * Math.PI * 2
+      const frond = new THREE.Mesh(
+        new THREE.ConeGeometry(spec.radius * 0.38, spec.height * 0.56, 7),
+        willowMat
+      )
+      frond.position.set(Math.cos(a) * spec.radius * 0.55, -spec.height * 0.16, Math.sin(a) * spec.radius * 0.55)
+      frond.rotation.z = Math.cos(a) * 0.15
+      frond.rotation.x = -Math.sin(a) * 0.15
+      frond.castShadow = true
+      canopy.add(frond)
+    }
+    const topDome = new THREE.Mesh(new THREE.SphereGeometry(spec.radius * 0.78, 12, 10), willowMat)
+    topDome.position.y = spec.height * 0.12
+    topDome.scale.y = 0.72
+    canopy.add(topDome)
+
+    wg.add(canopy)
+    group.add(wg)
+    willowCurtains.push({ mesh: canopy, phase: idx * 1.3 })
+    colliders.push({ id: `willow-${idx}`, x: spec.x, z: spec.z, radius: 0.75 })
+  })
+
+  // 2c. Garden Bushes & Water Lilies
+  const bushMat = makeGouacheMaterial('#4a8057', '#6da36e', 'foliage', {
+    shadowBounceHex: '#2f5266',
+    shadowBounceIntensity: 0.28,
+  })
+  ;(config.bushes ?? []).forEach((b, idx) => {
+    const bg = new THREE.Group()
+    bg.position.set(b.x, heightAt(b.x, b.z) - 0.05, b.z)
+    for (let p = 0; p < 3; p++) {
+      const puff = new THREE.Mesh(new THREE.SphereGeometry(0.65 - p * 0.1, 10, 8), bushMat)
+      puff.position.set((p - 1) * 0.45, 0.42 + (p % 2) * 0.18, ((idx + p) % 2 - 0.5) * 0.3)
+      puff.scale.y = 0.78
+      bg.add(puff)
+    }
+    bg.scale.setScalar(b.scale)
+    group.add(bg)
+  })
+
+  const lilyGroup = new THREE.Group()
+  const padMat = makeGouacheMaterial('#3e7854', '#28573b', 'foliage', {
+    shadowBounceHex: '#2c5466',
+    shadowBounceIntensity: 0.25,
+  })
+  const waterLevel = water?.enabled ? water.level + 0.04 : 0
+  ;(config.waterLilies ?? []).forEach((wl) => {
+    const lg = new THREE.Group()
+    lg.position.set(wl.x, waterLevel, wl.z)
+    const pad = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.04, 12), padMat)
+    lg.add(pad)
+    if (wl.flowerColor) {
+      const flMat = new THREE.MeshStandardMaterial({
+        color: wl.flowerColor,
+        emissive: new THREE.Color(wl.flowerColor),
+        emissiveIntensity: 0.2,
+        roughness: 0.8,
+      })
+      const flower = new THREE.Mesh(new THREE.DodecahedronGeometry(0.16, 0), flMat)
+      flower.position.y = 0.1
+      lg.add(flower)
+    }
+    lg.scale.setScalar(wl.scale)
+    lilyGroup.add(lg)
+  })
+  group.add(lilyGroup)
+
   // 3. Instanced Wind-Swaying Grass Tufts
   const grassGeo = createGrassTuftGeometry()
   const grassUniforms = { u_time: { value: 0 }, u_wind: { value: config.weather.windSpeed } }
@@ -257,6 +343,7 @@ export function buildVegetation(config: PaintingWorldConfig): VegetationSystem {
     if (nearBuilding) continue
 
     const y = heightAt(x, z)
+    if (water?.enabled && y < water.level + 0.15) continue
     dummy.position.set(x, y - 0.03, z)
     dummy.rotation.set(0, rand() * Math.PI * 2, 0)
     const sc = 0.7 + rand() * 0.95
@@ -292,6 +379,7 @@ export function buildVegetation(config: PaintingWorldConfig): VegetationSystem {
     const z = (rand() - 0.5) * 2 * (half * 0.85)
     if (isOnPath(x, z, config)) continue
     const y = heightAt(x, z)
+    if (water?.enabled && y < water.level + 0.2) continue
     dummy.position.set(x, y + 0.24 + rand() * 0.15, z)
     dummy.rotation.set(0, rand() * 6.28, 0)
     dummy.scale.setScalar(0.75 + rand() * 0.75)
@@ -339,6 +427,10 @@ export function buildVegetation(config: PaintingWorldConfig): VegetationSystem {
         c.mesh.rotation.z = c.baseRotZ + Math.sin(time * 1.15 + c.phase) * c.swayAmp
         c.mesh.rotation.x = Math.cos(time * 0.85 + c.phase) * c.swayAmp * 0.6
       }
+      for (const w of willowCurtains) {
+        w.mesh.rotation.z = Math.sin(time * 0.9 + w.phase) * 0.035
+      }
+      lilyGroup.position.y = Math.sin(time * 1.4) * 0.02
     },
   }
 }

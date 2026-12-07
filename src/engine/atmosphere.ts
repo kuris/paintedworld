@@ -94,6 +94,41 @@ export function buildAtmosphere(config: PaintingWorldConfig): AtmosphereSystem {
     mistSprites.push({ sprite: sp, baseX: x, speed: 0.25 + Math.random() * 0.25, phase: Math.random() * 6.28 })
   }
 
+  // 4. Butterflies for sunlit garden worlds
+  const bfCount = weather.butterflyCount ?? 0
+  const bfBase: Array<{ x: number; y: number; z: number; phase: number; speed: number }> = []
+  const bfPos = new Float32Array(Math.max(1, bfCount) * 3)
+  const bfColors = new Float32Array(Math.max(1, bfCount) * 3)
+  const bfPal = [new THREE.Color('#ffe082'), new THREE.Color('#ffb3c6'), new THREE.Color('#a3d5ff')]
+  for (let i = 0; i < bfCount; i++) {
+    const x = (Math.random() - 0.5) * 44
+    const z = (Math.random() - 0.5) * 44
+    const y = Math.max(0.8, terrain.heightAt(x, z)) + 1.0 + Math.random() * 2.2
+    bfPos[i * 3 + 0] = x
+    bfPos[i * 3 + 1] = y
+    bfPos[i * 3 + 2] = z
+    const c = bfPal[i % bfPal.length]
+    bfColors[i * 3 + 0] = c.r
+    bfColors[i * 3 + 1] = c.g
+    bfColors[i * 3 + 2] = c.b
+    bfBase.push({ x, y, z, phase: Math.random() * 6.28, speed: 1.5 + Math.random() * 1.2 })
+  }
+  const bfGeo = new THREE.BufferGeometry()
+  bfGeo.setAttribute('position', new THREE.BufferAttribute(bfPos, 3))
+  bfGeo.setAttribute('color', new THREE.BufferAttribute(bfColors, 3))
+  const bfPoints = new THREE.Points(
+    bfGeo,
+    new THREE.PointsMaterial({
+      map: createSoftDotTexture('rgba(255, 255, 255, 0.95)'),
+      size: 0.65,
+      vertexColors: true,
+      transparent: true,
+      depthWrite: false,
+    })
+  )
+  bfPoints.visible = bfCount > 0
+  group.add(bfPoints)
+
   return {
     group,
     update(time: number, dt: number) {
@@ -109,6 +144,20 @@ export function buildAtmosphere(config: PaintingWorldConfig): AtmosphereSystem {
       }
       posAttr.needsUpdate = true
       ffMat.opacity = 0.65 + 0.3 * Math.sin(time * 2.4)
+
+      if (bfCount > 0) {
+        const bp = bfGeo.attributes.position as THREE.BufferAttribute
+        for (let i = 0; i < bfCount; i++) {
+          const b = bfBase[i]
+          bp.setXYZ(
+            i,
+            b.x + Math.sin(time * b.speed + b.phase) * 2.2,
+            b.y + Math.abs(Math.sin(time * 4.5 + b.phase)) * 0.65,
+            b.z + Math.cos(time * b.speed * 0.8 + b.phase) * 2.2
+          )
+        }
+        bp.needsUpdate = true
+      }
 
       motes.rotation.y += dt * 0.008
       for (const m of mistSprites) {

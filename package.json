@@ -7,7 +7,11 @@
     "dev": "vite --host 0.0.0.0",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test": "node --test tests/world.test.mjs"
+    "test": "node --test tests/world.test.mjs",
+    "world:create": "node tools/world-cli.mjs create",
+    "world:validate": "node tools/world-cli.mjs validate",
+    "world:preview": "node tools/world-cli.mjs preview",
+    "world:build": "node tools/world-cli.mjs build"
   },
   "dependencies": {
     "react": "^19.2.0",

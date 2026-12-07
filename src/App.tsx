@@ -1,38 +1,65 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { StorybookUI } from './components/StorybookUI'
+import { WorldMaker } from './editor/WorldMaker'
 import { WorldRunner } from './engine/WorldRunner'
-import type { CameraMode, InteractionSpot, RenderStyle } from './engine/types'
-import { STARRY_NIGHT_WORLD } from './worlds/starryNight'
+import type { CameraMode, InteractionSpot, PaintingWorldConfig, RenderStyle } from './engine/types'
+import { loadAllWorlds } from './engine/world-loader/worldLoader'
+import { WorldGallery } from './gallery/WorldGallery'
 
 export const App: React.FC = () => {
+  const initialWorlds = useMemo(() => loadAllWorlds(), [])
+  const [worlds, setWorlds] = useState<PaintingWorldConfig[]>(initialWorlds)
+
+  const requestedId = new URLSearchParams(window.location.search).get('world')
+  const [activeWorld, setActiveWorld] = useState<PaintingWorldConfig>(
+    () => initialWorlds.find((w) => w.id === requestedId) ?? initialWorlds[0]
+  )
+
   const mountRef = useRef<HTMLDivElement>(null)
   const runnerRef = useRef<WorldRunner | null>(null)
 
   const [fps, setFps] = useState(60)
   const [audioOn, setAudioOn] = useState(false)
-  const [cameraMode, setCameraMode] = useState<CameraMode>('third')
-  const [renderStyle, setRenderStyle] = useState<RenderStyle>('oil')
-  const [painterlyIntensity, setPainterlyIntensity] = useState(85)
+  const [cameraMode, setCameraMode] = useState<CameraMode>(activeWorld.player.defaultCamera)
+  const [renderStyle, setRenderStyle] = useState<RenderStyle>(activeWorld.rendering.preset)
+  const [painterlyIntensity, setPainterlyIntensity] = useState(
+    Math.round(activeWorld.rendering.intensity * 100)
+  )
   const [autoWalk, setAutoWalk] = useState(false)
   const [nearbySpot, setNearbySpot] = useState<InteractionSpot | null>(null)
   const [activeStory, setActiveStory] = useState<InteractionSpot | null>(null)
   const [showOriginal, setShowOriginal] = useState(false)
   const [showAbout, setShowAbout] = useState(false)
+  const [showGallery, setShowGallery] = useState(false)
+  const [showEditor, setShowEditor] = useState(false)
   const [postcardSaved, setPostcardSaved] = useState(false)
 
   useEffect(() => {
     const el = mountRef.current
     if (!el) return
-    const runner = new WorldRunner(el, STARRY_NIGHT_WORLD, {
+
+    setCameraMode(activeWorld.player.defaultCamera)
+    setRenderStyle(activeWorld.rendering.preset)
+    setPainterlyIntensity(Math.round(activeWorld.rendering.intensity * 100))
+    setAutoWalk(false)
+    setNearbySpot(null)
+    setActiveStory(null)
+
+    const runner = new WorldRunner(el, activeWorld, {
       onNearbyInteraction: setNearbySpot,
       onTelemetry: setFps,
     })
+    runner.setQualityPreset(activeWorld.rendering.quality)
+    runner.setAudioEnabled(audioOn)
     runnerRef.current = runner
+
     return () => {
       runner.dispose()
       runnerRef.current = null
     }
-  }, [])
+    // Re-create runner only when activeWorld changes
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeWorld])
 
   const handleToggleAudio = useCallback(() => {
     setAudioOn((prev) => {
@@ -75,11 +102,11 @@ export const App: React.FC = () => {
     if (!dataUrl) return
     const link = document.createElement('a')
     link.href = dataUrl
-    link.download = `painted-world-${STARRY_NIGHT_WORLD.id}.png`
+    link.download = `painted-world-${activeWorld.id}.png`
     link.click()
     setPostcardSaved(true)
     window.setTimeout(() => setPostcardSaved(false), 2200)
-  }, [])
+  }, [activeWorld.id])
 
   const handleInteract = useCallback((spot: InteractionSpot) => {
     if (spot.kind === 'bench') {
@@ -93,11 +120,21 @@ export const App: React.FC = () => {
     runnerRef.current?.setTouchInput(x, y)
   }, [])
 
+  const handleSelectWorld = useCallback((world: PaintingWorldConfig) => {
+    setActiveWorld(world)
+    setShowGallery(false)
+  }, [])
+
+  const handleApplyEditor = useCallback((updated: PaintingWorldConfig) => {
+    setWorlds((prev) => prev.map((w) => (w.id === updated.id ? updated : w)))
+    setActiveWorld(updated)
+  }, [])
+
   return (
     <main className="painted-world-shell">
       <div ref={mountRef} className="world-canvas-mount" />
       <StorybookUI
-        world={STARRY_NIGHT_WORLD}
+        world={activeWorld}
         fps={fps}
         audioOn={audioOn}
         cameraMode={cameraMode}
@@ -118,10 +155,35 @@ export const App: React.FC = () => {
         onSavePostcard={handleSavePostcard}
         onToggleOriginal={() => setShowOriginal((v) => !v)}
         onToggleAbout={() => setShowAbout((v) => !v)}
+        onOpenGallery={() => setShowGallery(true)}
+        onOpenEditor={() => setShowEditor((v) => !v)}
         onInteract={handleInteract}
         onCloseStory={() => setActiveStory(null)}
         onJoystick={handleJoystick}
       />
+
+      {showGallery && (
+        <WorldGallery
+          worlds={worlds}
+          activeWorldId={activeWorld.id}
+          onSelectWorld={handleSelectWorld}
+          onClose={() => setShowGallery(false)}
+          onOpenEditor={(w) => {
+            setActiveWorld(w)
+            setShowGallery(false)
+            setShowEditor(true)
+          }}
+        />
+      )}
+
+      {showEditor && (
+        <WorldMaker
+          key={activeWorld.id}
+          world={activeWorld}
+          onApply={handleApplyEditor}
+          onClose={() => setShowEditor(false)}
+        />
+      )}
     </main>
   )
 }

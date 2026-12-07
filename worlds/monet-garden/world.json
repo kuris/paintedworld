@@ -1,0 +1,37 @@
+{
+  "schemaVersion": "1.0",
+  "id": "monet-garden",
+  "title": "모네의 정원 — 수련 연못",
+  "artist": "클로드 모네",
+  "year": 1899,
+  "seed": 1899,
+  "theme": "storybook",
+  "description": "1899년 지베르니의 햇살 가득한 오후, 초록빛 일본식 아치 다리와 분홍·흰색 수련이 피어난 연못, 바람에 흔들리는 버드나무와 나비들 사이를 거니는 부드러운 인상주의 정원입니다.",
+  "artworkImage": "/assets/paintings/monet_garden_1899.svg",
+  "thumbnailImage": "/assets/paintings/monet_garden_1899.svg",
+  "rendering": {
+    "preset": "impasto",
+    "intensity": 0.72,
+    "quality": "high"
+  },
+  "environment": {
+    "time": "day",
+    "weather": "clear",
+    "sky": "impressionist-day",
+    "wind": 0.85
+  },
+  "player": {
+    "defaultCamera": "third",
+    "walkSpeed": 4.4,
+    "runSpeed": 7.8,
+    "initial": { "x": -11, "z": 13, "yaw": -0.62 },
+    "classicView": { "x": 0, "y": 3.5, "z": 16.5, "yaw": 0.0, "pitch": 0.04 }
+  },
+  "features": {
+    "autoWalk": true,
+    "artworkViewer": true,
+    "storyViewer": true,
+    "postcard": true,
+    "paintingMode": false
+  }
+}

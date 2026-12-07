@@ -1,0 +1,24 @@
+{
+  "size": 170,
+  "segments": 140,
+  "pathWidth": 3.1,
+  "roll": { "amp1": 1.15, "freq1X": 0.055, "freq1Z": 0.048, "amp2": 0.65, "freq2": 0.04 },
+  "features": [
+    { "type": "hill", "x": -30, "z": 22, "amp": 7.8, "spread": 520 },
+    { "type": "ridge", "z": -58, "amp": 11.5, "spread": 340, "waveAmp": 0.25, "waveFreq": 0.08 },
+    { "type": "hill", "x": 44, "z": -24, "amp": 6.2, "spread": 600 },
+    { "type": "basin", "x": 4, "z": -8, "amp": 2.4, "spread": 480 }
+  ],
+  "pathPoints": [
+    [-26, 20],
+    [-19, 14],
+    [-12, 8],
+    [-5, 2],
+    [2, -3],
+    [9, -7],
+    [16, -12],
+    [22, -18],
+    [14, -24],
+    [3, -20]
+  ]
+}

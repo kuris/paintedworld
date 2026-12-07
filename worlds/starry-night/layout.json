@@ -1,0 +1,45 @@
+{
+  "buildings": [
+    { "id": "church", "kind": "church", "x": 15, "z": -19, "rotationY": -0.35, "scale": 1.15, "wallColor": "#7e8da3", "roofColor": "#1a2742", "collisionRadius": 4.3 },
+    { "id": "cottage-1", "kind": "cottage", "x": -3, "z": -11, "rotationY": 0.4, "scale": 1.05, "wallColor": "#738299", "roofColor": "#253554", "collisionRadius": 2.9 },
+    { "id": "cottage-2", "kind": "cottage", "x": 6, "z": -13, "rotationY": -0.2, "scale": 0.95, "wallColor": "#877f70", "roofColor": "#2a3752", "collisionRadius": 2.7 },
+    { "id": "cottage-3", "kind": "cottage", "x": -10, "z": -4, "rotationY": 0.8, "scale": 1.0, "wallColor": "#697891", "roofColor": "#1f2e4a", "collisionRadius": 2.8 },
+    { "id": "cottage-4", "kind": "cottage", "x": 11, "z": -2, "rotationY": -0.7, "scale": 1.08, "wallColor": "#7e8b9c", "roofColor": "#243454", "collisionRadius": 2.9 },
+    { "id": "cottage-5", "kind": "cottage", "x": 24, "z": -8, "rotationY": -1.1, "scale": 0.96, "wallColor": "#837b6d", "roofColor": "#212e47", "collisionRadius": 2.7 },
+    { "id": "cottage-6", "kind": "cottage", "x": 2, "z": -24, "rotationY": 0.15, "scale": 1.02, "wallColor": "#6d7c94", "roofColor": "#1c2942", "collisionRadius": 2.8 },
+    { "id": "cottage-7", "kind": "cottage", "x": -14, "z": -18, "rotationY": 0.55, "scale": 0.92, "wallColor": "#7b879c", "roofColor": "#263654", "collisionRadius": 2.6 },
+    { "id": "cottage-8", "kind": "cottage", "x": 26, "z": -22, "rotationY": -0.6, "scale": 1.0, "wallColor": "#728096", "roofColor": "#1f2c47", "collisionRadius": 2.8 },
+    { "id": "bench-overlook", "kind": "bench", "x": -24, "z": 18, "rotationY": 0.65, "scale": 1.0, "collisionRadius": 1.1 },
+    { "id": "bench-village", "kind": "bench", "x": 3, "z": -6, "rotationY": -0.1, "scale": 1.0, "collisionRadius": 1.1 },
+    { "id": "lantern-1", "kind": "lantern", "x": -19.2, "z": 10.5, "rotationY": 0, "collisionRadius": 0.45 },
+    { "id": "lantern-2", "kind": "lantern", "x": -7, "z": 4, "rotationY": 0, "collisionRadius": 0.45 },
+    { "id": "lantern-3", "kind": "lantern", "x": 4, "z": -4, "rotationY": 0, "collisionRadius": 0.45 },
+    { "id": "lantern-4", "kind": "lantern", "x": 14, "z": -13, "rotationY": 0, "collisionRadius": 0.45 },
+    { "id": "lantern-5", "kind": "lantern", "x": 19, "z": -20, "rotationY": 0, "collisionRadius": 0.45 }
+  ],
+  "cypresses": [
+    { "x": -29, "z": 15, "height": 15.5, "radius": 1.8, "leanX": 0.3, "leanZ": -0.2, "hero": true },
+    { "x": -32, "z": 18, "height": 11.2, "radius": 1.4, "leanX": -0.2, "leanZ": 0.1, "hero": true },
+    { "x": -26, "z": 12, "height": 8.8, "radius": 1.1, "leanX": 0.15, "leanZ": -0.1, "hero": true },
+    { "x": -19, "z": -24, "height": 9.5, "radius": 1.2 },
+    { "x": 32, "z": -15, "height": 10.2, "radius": 1.3 },
+    { "x": 35, "z": -26, "height": 8.6, "radius": 1.1 },
+    { "x": -36, "z": -4, "height": 9.8, "radius": 1.25 }
+  ],
+  "oliveTrees": [
+    { "x": -14, "z": 18, "scale": 1.1 },
+    { "x": -8, "z": 14, "scale": 0.95 },
+    { "x": 8, "z": 8, "scale": 1.15 },
+    { "x": 16, "z": 4, "scale": 1.0 },
+    { "x": -21, "z": -9, "scale": 1.2 },
+    { "x": -4, "z": -27, "scale": 1.05 },
+    { "x": 29, "z": -4, "scale": 1.1 },
+    { "x": 38, "z": -19, "scale": 1.25 },
+    { "x": -27, "z": -18, "scale": 1.15 },
+    { "x": 12, "z": -32, "scale": 1.0 }
+  ],
+  "willows": [],
+  "bushes": [],
+  "waterLilies": [],
+  "grassCount": 8500
+}

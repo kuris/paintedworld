@@ -1,0 +1,31 @@
+{
+  "size": 150,
+  "segments": 120,
+  "pathWidth": 2.9,
+  "roll": { "amp1": 0.75, "freq1X": 0.045, "freq1Z": 0.045, "amp2": 0.45, "freq2": 0.035 },
+  "features": [
+    { "type": "basin", "x": 0, "z": -6, "amp": 3.6, "spread": 220 },
+    { "type": "hill", "x": -28, "z": -24, "amp": 4.2, "spread": 400 },
+    { "type": "hill", "x": 30, "z": -22, "amp": 4.5, "spread": 420 }
+  ],
+  "water": {
+    "enabled": true,
+    "level": -1.15,
+    "centerX": 0,
+    "centerZ": -6,
+    "radiusX": 17,
+    "radiusZ": 12
+  },
+  "pathPoints": [
+    [-16, 16],
+    [-11, 10],
+    [-8, -5],
+    [0, -6],
+    [8, -7],
+    [14, -14],
+    [8, -22],
+    [-8, -21],
+    [-15, -12],
+    [-12, 2]
+  ]
+}

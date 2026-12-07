@@ -1,0 +1,37 @@
+{
+  "schemaVersion": "1.0",
+  "id": "starry-night",
+  "title": "별이 빛나는 밤",
+  "artist": "빈센트 반 고흐",
+  "year": 1889,
+  "seed": 1889,
+  "theme": "storybook",
+  "description": "1889년 생레미의 밤, 창밖으로 바라본 소용돌이치는 코발트빛 하늘과 황금빛 별, 어둠을 가르는 사이프러스 나무, 그리고 고요한 마을의 불빛 속을 직접 걸어 다니며 머무는 동화 같은 공간입니다.",
+  "artworkImage": "/assets/paintings/starry_night_1889.jpg",
+  "thumbnailImage": "/assets/paintings/starry_night_1889.jpg",
+  "rendering": {
+    "preset": "impasto",
+    "intensity": 0.79,
+    "quality": "high"
+  },
+  "environment": {
+    "time": "night",
+    "weather": "clear",
+    "sky": "painterly-swirling",
+    "wind": 1.0
+  },
+  "player": {
+    "defaultCamera": "third",
+    "walkSpeed": 4.6,
+    "runSpeed": 8.2,
+    "initial": { "x": -14.5, "z": 9.5, "yaw": -0.58 },
+    "classicView": { "x": -25.5, "y": 7.4, "z": 22.8, "yaw": -0.54, "pitch": 0.14 }
+  },
+  "features": {
+    "autoWalk": true,
+    "artworkViewer": true,
+    "storyViewer": true,
+    "postcard": true,
+    "paintingMode": false
+  }
+}
