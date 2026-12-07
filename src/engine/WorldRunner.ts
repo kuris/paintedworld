@@ -1,0 +1,383 @@
+import * as THREE from 'three'
+import { buildAtmosphere } from './atmosphere'
+import { WorldAudio } from './audio'
+import { buildStorybookCharacter } from './character'
+import { resolveCollisions } from './collision'
+import { buildSky } from './sky'
+import { buildTerrain } from './terrain'
+import type { CameraMode, InteractionSpot, PaintingWorldConfig } from './types'
+import { buildVegetation } from './vegetation'
+import { buildVillage } from './village'
+
+export interface WorldCallbacks {
+  onNearbyInteraction: (spot: InteractionSpot | null) => void
+  onTelemetry: (fps: number) => void
+}
+
+export class WorldRunner {
+  private config: PaintingWorldConfig
+  private container: HTMLElement
+  private renderer: THREE.WebGLRenderer
+  private scene: THREE.Scene
+  private camera: THREE.PerspectiveCamera
+  private audio: WorldAudio
+
+  private cameraMode: CameraMode = 'third'
+  private autoWalk = false
+  private isSitting = false
+  private activeBench: InteractionSpot | null = null
+  private touchVec = { x: 0, y: 0 }
+
+  private playerPos: THREE.Vector3
+  private playerYaw: number
+  private camYaw: number
+  private camPitch = 0.18
+  private smoothCamPos = new THREE.Vector3()
+  private smoothCamLook = new THREE.Vector3()
+
+  private keys = new Set<string>()
+  private dragging = false
+  private lastMouse = { x: 0, y: 0 }
+  private rafId = 0
+  private autoWalkIndex = 0
+  private disposed = false
+
+  constructor(container: HTMLElement, config: PaintingWorldConfig, callbacks: WorldCallbacks) {
+    this.container = container
+    this.config = config
+
+    this.renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      powerPreference: 'high-performance',
+      preserveDrawingBuffer: true,
+    })
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
+    this.renderer.setSize(container.clientWidth, container.clientHeight)
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping
+    this.renderer.toneMappingExposure = 1.08
+    this.renderer.shadowMap.enabled = true
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap
+    container.appendChild(this.renderer.domElement)
+
+    this.scene = new THREE.Scene()
+    this.scene.background = new THREE.Color(config.palette.skyDeep)
+    this.scene.fog = new THREE.FogExp2(config.palette.fogColor, config.lighting.fogDensity)
+
+    this.camera = new THREE.PerspectiveCamera(
+      58,
+      container.clientWidth / container.clientHeight,
+      0.1,
+      220
+    )
+
+    // Lighting
+    this.scene.add(
+      new THREE.AmbientLight(config.lighting.ambientColor, config.lighting.ambientIntensity)
+    )
+    this.scene.add(
+      new THREE.HemisphereLight(
+        config.lighting.hemiSky,
+        config.lighting.hemiGround,
+        config.lighting.hemiIntensity
+      )
+    )
+    const moonLight = new THREE.DirectionalLight(
+      config.lighting.moonColor,
+      config.lighting.moonIntensity
+    )
+    moonLight.position.set(...config.sky.moonPosition)
+    moonLight.castShadow = true
+    moonLight.shadow.mapSize.set(1024, 1024)
+    moonLight.shadow.camera.near = 10
+    moonLight.shadow.camera.far = 160
+    const d = 55
+    moonLight.shadow.camera.left = -d
+    moonLight.shadow.camera.right = d
+    moonLight.shadow.camera.top = d
+    moonLight.shadow.camera.bottom = -d
+    this.scene.add(moonLight)
+
+    // World Systems
+    const sky = buildSky(config)
+    const terrain = buildTerrain(config)
+    const village = buildVillage(config)
+    const vegetation = buildVegetation(config)
+    const atmosphere = buildAtmosphere(config)
+    const character = buildStorybookCharacter()
+
+    this.scene.add(sky.group, terrain, village.group, vegetation.group, atmosphere.group, character.group)
+
+    const colliders = [...village.colliders, ...vegetation.colliders]
+    this.audio = new WorldAudio(config)
+
+    // Initial player placement
+    const { x, z, yaw } = config.initialPlayer
+    this.playerPos = new THREE.Vector3(x, config.terrain.heightAt(x, z), z)
+    this.playerYaw = yaw
+    this.camYaw = yaw
+    this.smoothCamPos.set(x - Math.sin(yaw) * 6, this.playerPos.y + 3.2, z - Math.cos(yaw) * 6)
+    this.smoothCamLook.set(x, this.playerPos.y + 1.5, z)
+
+    // Input listeners
+    window.addEventListener('keydown', this.onKeyDown)
+    window.addEventListener('keyup', this.onKeyUp)
+    window.addEventListener('resize', this.onResize)
+    const dom = this.renderer.domElement
+    dom.addEventListener('pointerdown', this.onPointerDown)
+    window.addEventListener('pointermove', this.onPointerMove)
+    window.addEventListener('pointerup', this.onPointerUp)
+
+    let lastTime = performance.now()
+    let elapsed = 0
+    let frames = 0
+    let fpsAccum = 0
+    let lastNearbyId: string | null = null
+
+    const tick = (now: number) => {
+      if (this.disposed) return
+      this.rafId = requestAnimationFrame(tick)
+
+      const dt = Math.min(0.05, (now - lastTime) / 1000)
+      lastTime = now
+      elapsed += dt
+
+      frames++
+      fpsAccum += dt
+      if (fpsAccum >= 0.5) {
+        callbacks.onTelemetry(Math.round(frames / fpsAccum))
+        frames = 0
+        fpsAccum = 0
+      }
+
+      // Movement input
+      let moveX = this.touchVec.x
+      let moveY = this.touchVec.y
+      if (this.keys.has('w') || this.keys.has('arrowup')) moveY += 1
+      if (this.keys.has('s') || this.keys.has('arrowdown')) moveY -= 1
+      if (this.keys.has('a') || this.keys.has('arrowleft')) moveX -= 1
+      if (this.keys.has('d') || this.keys.has('arrowright')) moveX += 1
+
+      const isRunning = this.keys.has('shift')
+      let speed = 0
+
+      if (this.isSitting && (Math.abs(moveX) > 0.1 || Math.abs(moveY) > 0.1)) {
+        this.isSitting = false
+        this.activeBench = null
+      }
+
+      if (!this.isSitting) {
+        if (Math.abs(moveX) > 0.05 || Math.abs(moveY) > 0.05) {
+          const forward = new THREE.Vector3(-Math.sin(this.camYaw), 0, -Math.cos(this.camYaw))
+          const right = new THREE.Vector3(Math.cos(this.camYaw), 0, -Math.sin(this.camYaw))
+          const dir = new THREE.Vector3()
+            .addScaledVector(forward, moveY)
+            .addScaledVector(right, moveX)
+            .normalize()
+          speed = isRunning ? 8.2 : 4.6
+          this.playerPos.x += dir.x * speed * dt
+          this.playerPos.z += dir.z * speed * dt
+          const targetYaw = Math.atan2(dir.x, dir.z)
+          let diff = targetYaw - this.playerYaw
+          while (diff > Math.PI) diff -= Math.PI * 2
+          while (diff < -Math.PI) diff += Math.PI * 2
+          this.playerYaw += diff * Math.min(1, dt * 10)
+        } else if (this.autoWalk) {
+          const pts = config.terrain.pathPoints
+          const [tx, tz] = pts[this.autoWalkIndex]
+          const dx = tx - this.playerPos.x
+          const dz = tz - this.playerPos.z
+          const dist = Math.hypot(dx, dz)
+          if (dist < 1.8) {
+            this.autoWalkIndex = (this.autoWalkIndex + 1) % pts.length
+          } else {
+            speed = 3.2
+            this.playerPos.x += (dx / dist) * speed * dt
+            this.playerPos.z += (dz / dist) * speed * dt
+            const targetYaw = Math.atan2(dx, dz)
+            this.playerYaw += (targetYaw - this.playerYaw) * Math.min(1, dt * 4)
+            this.camYaw += (targetYaw + Math.PI - this.camYaw) * Math.min(1, dt * 1.4)
+          }
+        }
+
+        resolveCollisions(this.playerPos, 0.55, colliders, config.terrain.size * 0.5)
+        const groundY = config.terrain.heightAt(this.playerPos.x, this.playerPos.z)
+        this.playerPos.y += (groundY - this.playerPos.y) * Math.min(1, dt * 14)
+
+        if (speed > 0.5) {
+          this.audio.playFootstep(elapsed, isRunning)
+        }
+      }
+
+      // Character transform & animation
+      character.group.visible = this.cameraMode === 'third'
+      character.group.position.copy(this.playerPos)
+      character.group.rotation.y = this.playerYaw
+      character.update(elapsed, speed, isRunning, this.isSitting)
+
+      // Smooth camera positioning
+      const targetCamPos = new THREE.Vector3()
+      const targetLook = new THREE.Vector3()
+
+      if (this.isSitting && this.activeBench?.lookAt) {
+        targetCamPos.set(this.playerPos.x, this.playerPos.y + 1.45, this.playerPos.z)
+        targetLook.set(...this.activeBench.lookAt)
+      } else if (this.cameraMode === 'first') {
+        targetCamPos.set(this.playerPos.x, this.playerPos.y + 1.65, this.playerPos.z)
+        targetLook.set(
+          targetCamPos.x - Math.sin(this.camYaw) * Math.cos(this.camPitch) * 10,
+          targetCamPos.y + Math.sin(this.camPitch) * 10,
+          targetCamPos.z - Math.cos(this.camYaw) * Math.cos(this.camPitch) * 10
+        )
+      } else {
+        const dist = this.cameraMode === 'scenic' ? 1.5 : 5.8
+        const height = this.cameraMode === 'scenic' ? 2.4 : 2.9
+        targetCamPos.set(
+          this.playerPos.x + Math.sin(this.camYaw) * dist,
+          Math.max(
+            config.terrain.heightAt(
+              this.playerPos.x + Math.sin(this.camYaw) * dist,
+              this.playerPos.z + Math.cos(this.camYaw) * dist
+            ) + 1.1,
+            this.playerPos.y + height - Math.sin(this.camPitch) * 2.2
+          ),
+          this.playerPos.z + Math.cos(this.camYaw) * dist
+        )
+        targetLook.set(
+          this.playerPos.x - Math.sin(this.camYaw) * 4,
+          this.playerPos.y + 1.4 + Math.sin(this.camPitch) * 3.5,
+          this.playerPos.z - Math.cos(this.camYaw) * 4
+        )
+      }
+
+      const camLerp = Math.min(1, dt * 7.5)
+      this.smoothCamPos.lerp(targetCamPos, camLerp)
+      this.smoothCamLook.lerp(targetLook, camLerp)
+      this.camera.position.copy(this.smoothCamPos)
+      this.camera.lookAt(this.smoothCamLook)
+
+      // Nearby interaction spot check + church bell proximity
+      let nearest: InteractionSpot | null = null
+      let nearestDist = Infinity
+      for (const spot of config.interactions) {
+        const dSpot = Math.hypot(this.playerPos.x - spot.x, this.playerPos.z - spot.z)
+        if (dSpot < spot.radius && dSpot < nearestDist) {
+          nearest = spot
+          nearestDist = dSpot
+        }
+        if (spot.kind === 'church' && dSpot < 13) {
+          this.audio.playChurchBell(elapsed)
+        }
+      }
+      if ((nearest?.id ?? null) !== lastNearbyId) {
+        lastNearbyId = nearest?.id ?? null
+        callbacks.onNearbyInteraction(nearest)
+      }
+
+      // Animate living painting world
+      sky.update(elapsed, dt)
+      village.update(elapsed, this.playerPos)
+      vegetation.update(elapsed)
+      atmosphere.update(elapsed, dt)
+
+      this.renderer.render(this.scene, this.camera)
+    }
+
+    this.rafId = requestAnimationFrame(tick)
+  }
+
+  setCameraMode(mode: CameraMode): void {
+    this.cameraMode = mode
+  }
+
+  setAutoWalk(on: boolean): void {
+    this.autoWalk = on
+    if (on) this.isSitting = false
+  }
+
+  setAudioEnabled(on: boolean): void {
+    this.audio.setEnabled(on)
+  }
+
+  setTouchInput(x: number, y: number): void {
+    this.touchVec = { x, y }
+  }
+
+  sitOnBench(spot: InteractionSpot): void {
+    if (!spot.seatPos) return
+    this.autoWalk = false
+    this.isSitting = true
+    this.activeBench = spot
+    this.playerPos.set(
+      spot.seatPos[0],
+      this.config.terrain.heightAt(spot.seatPos[0], spot.seatPos[2]),
+      spot.seatPos[2]
+    )
+    if (spot.seatYaw !== undefined) {
+      this.playerYaw = spot.seatYaw
+      this.camYaw = spot.seatYaw + Math.PI
+    }
+  }
+
+  goToClassicViewpoint(): void {
+    const cv = this.config.classicView
+    this.autoWalk = false
+    this.isSitting = false
+    this.playerPos.set(cv.x, this.config.terrain.heightAt(cv.x, cv.z), cv.z)
+    this.playerYaw = cv.yaw + Math.PI
+    this.camYaw = cv.yaw
+    this.camPitch = cv.pitch
+  }
+
+  capturePostcard(): string {
+    this.renderer.render(this.scene, this.camera)
+    return this.renderer.domElement.toDataURL('image/png')
+  }
+
+  private onKeyDown = (e: KeyboardEvent) => {
+    this.keys.add(e.key.toLowerCase())
+  }
+
+  private onKeyUp = (e: KeyboardEvent) => {
+    this.keys.delete(e.key.toLowerCase())
+  }
+
+  private onPointerDown = (e: PointerEvent) => {
+    this.dragging = true
+    this.lastMouse = { x: e.clientX, y: e.clientY }
+  }
+
+  private onPointerMove = (e: PointerEvent) => {
+    if (!this.dragging) return
+    const dx = e.clientX - this.lastMouse.x
+    const dy = e.clientY - this.lastMouse.y
+    this.lastMouse = { x: e.clientX, y: e.clientY }
+    this.camYaw -= dx * 0.0045
+    this.camPitch = Math.max(-0.55, Math.min(0.85, this.camPitch - dy * 0.004))
+  }
+
+  private onPointerUp = () => {
+    this.dragging = false
+  }
+
+  private onResize = () => {
+    if (!this.container) return
+    this.camera.aspect = this.container.clientWidth / this.container.clientHeight
+    this.camera.updateProjectionMatrix()
+    this.renderer.setSize(this.container.clientWidth, this.container.clientHeight)
+  }
+
+  dispose(): void {
+    this.disposed = true
+    cancelAnimationFrame(this.rafId)
+    window.removeEventListener('keydown', this.onKeyDown)
+    window.removeEventListener('keyup', this.onKeyUp)
+    window.removeEventListener('resize', this.onResize)
+    this.renderer.domElement.removeEventListener('pointerdown', this.onPointerDown)
+    window.removeEventListener('pointermove', this.onPointerMove)
+    window.removeEventListener('pointerup', this.onPointerUp)
+    this.audio.dispose()
+    this.renderer.dispose()
+    this.renderer.domElement.remove()
+  }
+}
