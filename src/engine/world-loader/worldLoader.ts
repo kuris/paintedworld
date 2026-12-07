@@ -1,4 +1,5 @@
 /// <reference types="vite/client" />
+import type { ArtworkAnalysisResult } from '../../analysis/types'
 import type { PaintingWorldConfig, TerrainFeature } from '../types'
 
 interface RawTerrainJson {
@@ -82,6 +83,7 @@ export function loadAllWorlds(): PaintingWorldConfig[] {
     const characters = files['characters'] as PaintingWorldConfig['character'] | undefined
     const interactions = files['interactions'] as PaintingWorldConfig['interactions'] | undefined
     const audio = files['audio'] as PaintingWorldConfig['audio'] | undefined
+    const analysis = files['analysis'] as ArtworkAnalysisResult | undefined
 
     if (!w || !palette || !terrainRaw || !layout || !atmosphere || !rendering || !lighting) {
       console.warn(`[PaintedWorld] Skipping incomplete world package: ${worldId}`)
@@ -109,6 +111,7 @@ export function loadAllWorlds(): PaintingWorldConfig[] {
       originalImageUrl: String(w.artworkImage ?? '/assets/paintings/starry_night_1889.jpg'),
       thumbnailImageUrl: String(w.thumbnailImage ?? w.artworkImage ?? '/assets/paintings/starry_night_1889.jpg'),
       description: String(w.description ?? ''),
+      analysis,
       palette,
       rendering,
       terrain: {

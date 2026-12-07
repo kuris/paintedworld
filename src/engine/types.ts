@@ -1,3 +1,5 @@
+import type { ArtworkAnalysisResult } from '../analysis/types'
+
 export type CameraMode = 'third' | 'first' | 'scenic'
 export type RenderStyle = 'classic' | 'storybook' | 'oil' | 'impasto'
 export type QualityPreset = 'low' | 'medium' | 'high' | 'ultra'
@@ -186,6 +188,7 @@ export interface PaintingWorldConfig {
   originalImageUrl: string
   thumbnailImageUrl: string
   description: string
+  analysis?: ArtworkAnalysisResult
   palette: WorldPalette
   rendering: RenderingConfig
   terrain: TerrainSpec

@@ -124,6 +124,7 @@ export class WorldRunner {
     this.postProcessor.setStyle(this.renderStyle)
     this.postProcessor.setIntensity(this.intensity01)
     impastoUniforms.u_impasto.value = this.renderStyle === 'impasto' ? this.intensity01 : 0.0
+    impastoUniforms.u_paintStyle.value = config.sky.style === 'impressionist-day' ? 1.0 : 0.0
     this.cameraMode = config.player.defaultCamera
 
     const colliders = [...village.colliders, ...vegetation.colliders]
@@ -220,10 +221,9 @@ export class WorldRunner {
 
         resolveCollisions(this.playerPos, 0.55, colliders, config.terrain.size * 0.5)
         let groundY = config.terrain.heightAt(this.playerPos.x, this.playerPos.z)
-        if (config.terrain.water?.enabled && groundY < config.terrain.water.level - 0.15) {
-          groundY = config.terrain.water.level - 0.15
-        }
-        // Walk smoothly over arched bridges
+        let onBridge = false
+
+        // Walk smoothly over arched bridges (and stay inside bridge handrails)
         for (const b of config.buildings) {
           if (b.kind === 'bridge') {
             const cosR = Math.cos(-b.rotationY)
@@ -231,13 +231,36 @@ export class WorldRunner {
             const lx = (this.playerPos.x - b.x) * cosR - (this.playerPos.z - b.z) * sinR
             const lz = (this.playerPos.x - b.x) * sinR + (this.playerPos.z - b.z) * cosR
             const sc = b.scale ?? 1.0
-            if (Math.abs(lx) <= 7.1 * sc && Math.abs(lz) <= 1.45 * sc) {
-              const t = lx / (14.0 * sc)
-              const bridgeY = config.terrain.heightAt(b.x, b.z) + Math.cos(t * Math.PI) * 1.65 * sc + 0.08
+            const halfSpan = 8.35 * sc
+            const halfW = 1.25 * sc
+            if (Math.abs(lx) <= halfSpan && Math.abs(lz) <= halfW + 0.35) {
+              onBridge = true
+              const clampedLz = Math.max(-halfW, Math.min(halfW, lz))
+              if (clampedLz !== lz) {
+                const invCos = Math.cos(b.rotationY)
+                const invSin = Math.sin(b.rotationY)
+                this.playerPos.x = b.x + lx * invCos - clampedLz * invSin
+                this.playerPos.z = b.z + lx * invSin + clampedLz * invCos
+              }
+              const t = lx / (16.5 * sc)
+              const bridgeY = config.terrain.heightAt(b.x, b.z) + Math.cos(t * Math.PI) * 1.95 * sc + 0.1
               if (bridgeY > groundY) groundY = bridgeY
             }
           }
         }
+
+        // Prevent walking into pond water when not on the bridge
+        const w = config.terrain.water
+        if (!onBridge && w?.enabled && groundY < w.level + 0.08) {
+          const dx = this.playerPos.x - w.centerX
+          const dz = this.playerPos.z - w.centerZ
+          const normR = Math.hypot(dx / w.radiusX, dz / w.radiusZ) || 0.01
+          const pushScale = 0.88 / Math.min(normR, 0.87)
+          this.playerPos.x = w.centerX + dx * pushScale
+          this.playerPos.z = w.centerZ + dz * pushScale
+          groundY = Math.max(w.level + 0.1, config.terrain.heightAt(this.playerPos.x, this.playerPos.z))
+        }
+
         this.playerPos.y += (groundY - this.playerPos.y) * Math.min(1, dt * 14)
 
         if (speed > 0.5) {

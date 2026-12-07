@@ -354,47 +354,72 @@ function makeJapaneseBridge(spec: BuildingSpec, config: PaintingWorldConfig): TH
     shadowBounceHex: '#2c4f6b',
     shadowBounceIntensity: 0.25,
   })
-  const deckMat = makeGouacheMaterial('#789c7e', '#4c7356', 'paper', {
+  const deckMat = makeGouacheMaterial('#7ca382', '#52785b', 'paper', {
     shadowBounceHex: '#2c4f6b',
     shadowBounceIntensity: 0.25,
   })
+  const vineMat = makeGouacheMaterial('#3e784f', '#5c9664', 'foliage', {
+    shadowBounceHex: '#2c4f6b',
+    shadowBounceIntensity: 0.28,
+  })
 
-  const span = 14.0
-  const width = 2.6
-  const planks = 18
+  const span = 16.5
+  const width = 2.7
+  const archH = 1.95
+  const planks = 22
   for (let i = 0; i < planks; i++) {
     const t = i / (planks - 1) - 0.5
     const x = t * span
-    const archY = Math.cos(t * Math.PI) * 1.65
-    const slope = -Math.sin(t * Math.PI) * 0.34
+    const archY = Math.cos(t * Math.PI) * archH
+    const slope = -Math.sin(t * Math.PI) * (archH * Math.PI / span)
 
-    const plank = new THREE.Mesh(new THREE.BoxGeometry(span / planks + 0.08, 0.16, width), deckMat)
+    const plank = new THREE.Mesh(new THREE.BoxGeometry((span / planks) * 0.9, 0.16, width), deckMat)
     plank.position.set(x, archY, 0)
     plank.rotation.z = slope
     plank.castShadow = true
     plank.receiveShadow = true
     g.add(plank)
 
-    // Vertical railing posts every 3 planks
+    // Vertical railing posts every 3 planks + end posts
     if (i % 3 === 0 || i === planks - 1) {
       for (const rz of [-width * 0.46, width * 0.46]) {
-        const post = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.05, 0.14), woodMat)
-        post.position.set(x, archY + 0.52, rz)
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.08, 0.14), woodMat)
+        post.position.set(x, archY + 0.54, rz)
+        post.castShadow = true
         g.add(post)
+
+        if (i === 0 || i === planks - 1) {
+          const cap = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 6), woodMat)
+          cap.position.set(x, archY + 1.12, rz)
+          g.add(cap)
+        }
       }
     }
   }
 
-  // Curved handrails on both sides
+  // Curved double handrails on both sides
   for (const rz of [-width * 0.46, width * 0.46]) {
-    const curvePts: THREE.Vector3[] = []
-    for (let i = 0; i <= 16; i++) {
-      const t = i / 16 - 0.5
-      curvePts.push(new THREE.Vector3(t * span, Math.cos(t * Math.PI) * 1.65 + 1.0, rz))
+    for (const railOffset of [0.54, 1.02]) {
+      const curvePts: THREE.Vector3[] = []
+      for (let i = 0; i <= 18; i++) {
+        const t = i / 18 - 0.5
+        curvePts.push(new THREE.Vector3(t * span, Math.cos(t * Math.PI) * archH + railOffset, rz))
+      }
+      const railCurve = new THREE.CatmullRomCurve3(curvePts)
+      const railGeo = new THREE.TubeGeometry(railCurve, 22, railOffset > 0.8 ? 0.08 : 0.048, 6, false)
+      const railMesh = new THREE.Mesh(railGeo, woodMat)
+      railMesh.castShadow = true
+      g.add(railMesh)
     }
-    const railCurve = new THREE.CatmullRomCurve3(curvePts)
-    const railGeo = new THREE.TubeGeometry(railCurve, 20, 0.075, 6, false)
-    g.add(new THREE.Mesh(railGeo, woodMat))
+  }
+
+  // Subtle climbing vine & moss accents near bridge ends
+  for (const [vx, vz] of [[-span * 0.42, width * 0.48], [span * 0.38, -width * 0.48]]) {
+    const t = vx / span
+    const vy = Math.cos(t * Math.PI) * archH + 0.45
+    const vine = new THREE.Mesh(new THREE.DodecahedronGeometry(0.28, 0), vineMat)
+    vine.position.set(vx, vy, vz)
+    g.add(vine)
   }
 
   g.scale.setScalar(spec.scale ?? 1.0)

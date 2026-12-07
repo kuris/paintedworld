@@ -8,7 +8,7 @@ const root = new URL('..', import.meta.url).pathname
 test('reused audio and painting assets exist and are non-empty', () => {
   const required = [
     'public/assets/paintings/starry_night_1889.jpg',
-    'public/assets/paintings/monet_garden_1899.svg',
+    'public/assets/paintings/monet_garden_1899.jpg',
     'public/assets/audio/village.ogg',
     'public/assets/audio/wind.ogg',
     'public/assets/audio/footsteps.ogg',
@@ -34,4 +34,9 @@ test('starry-night and monet-garden world packages satisfy schema 1.0', () => {
   const starry = JSON.parse(readFileSync(join(root, 'worlds', 'starry-night', 'world.json'), 'utf8'))
   assert.equal(starry.rendering.preset, 'impasto')
   assert.equal(starry.rendering.intensity, 0.79)
+
+  const starryAnalysis = JSON.parse(readFileSync(join(root, 'worlds', 'starry-night', 'analysis.json'), 'utf8'))
+  const monetAnalysis = JSON.parse(readFileSync(join(root, 'worlds', 'monet-garden', 'analysis.json'), 'utf8'))
+  assert.equal(starryAnalysis.strategy, 'VillageStrategy')
+  assert.equal(monetAnalysis.strategy, 'GardenStrategy')
 })

@@ -1,0 +1,55 @@
+{
+  "artworkId": "van-gogh-starry-night-1889",
+  "metadata": {
+    "title": "별이 빛나는 밤",
+    "artist": "Vincent van Gogh",
+    "year": 1889,
+    "aspectRatio": 1.25,
+    "keywords": ["village-hill", "swirling-sky", "cypress", "church-steeple", "post-impressionism"]
+  },
+  "colorProfile": {
+    "primaryPalette": ["#112b6e", "#1d4b9c", "#4d8fe0", "#ffe57a"],
+    "secondaryPalette": ["#123b34", "#1f5948", "#9a8466", "#ffcb47"],
+    "warmRatio": 0.24,
+    "coolRatio": 0.76,
+    "avgBrightness": 0.34,
+    "avgSaturation": 0.68,
+    "contrastStrength": "high",
+    "shadowTone": "#1b2e63",
+    "accentColor": "#ffe57a"
+  },
+  "styleProfile": {
+    "brushStroke": "bold-directional",
+    "texture": "heavy-impasto",
+    "contrast": "high",
+    "colorMixing": "vivid-contrast",
+    "edgeContour": "medium"
+  },
+  "composition": {
+    "horizon": "low",
+    "skyRatio": 0.64,
+    "groundRatio": 0.36,
+    "waterRatio": 0.0,
+    "symmetry": "asymmetric",
+    "focalObjects": ["cypress", "church-steeple", "crescent-moon"],
+    "layering": ["foreground cypress overlook", "midground village & church", "background Alpilles hills", "swirling night sky"],
+    "viewElevation": "overlook"
+  },
+  "spaceType": "village-hill",
+  "strategy": "VillageStrategy",
+  "motifs": {
+    "primary": ["swirling-sky", "cypress", "church-steeple", "stars"],
+    "secondary": ["cottages", "olive-trees", "rolling-hills"]
+  },
+  "densityProfile": {
+    "vegetation": "medium",
+    "architecture": "high",
+    "water": "low",
+    "openSpace": "medium"
+  },
+  "depthProfile": {
+    "perspectiveDepth": "deep",
+    "layerCount": 4,
+    "cameraDistance": "far"
+  }
+}

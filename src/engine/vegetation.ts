@@ -1,4 +1,7 @@
 import * as THREE from 'three'
+import { buildFlowerClusters } from '../library/vegetation/flowers'
+import { buildGardenBackdropFoliage, buildShorelineReedsAndFerns } from '../library/vegetation/grass'
+import { buildStylizedTree, buildWeepingWillow } from '../library/vegetation/trees'
 import { makeGouacheMaterial } from './gouache'
 import { isOnPath } from './terrain'
 import type { CircleCollider, PaintingWorldConfig } from './types'
@@ -207,91 +210,159 @@ export function buildVegetation(config: PaintingWorldConfig): VegetationSystem {
     })
   })
 
-  // 2b. Weeping Willow Trees (drooping Monet-garden foliage)
-  const willowMat = makeGouacheMaterial('#54875e', '#3a6646', 'foliage', {
-    shadowBounceHex: '#2f5266',
-    shadowBounceIntensity: 0.3,
-  })
+  // 2b. Weeping Willow Trees (curved branches + cascading swaying foliage curtains)
   const willowCurtains: Array<{ mesh: THREE.Group; phase: number }> = []
   ;(config.willows ?? []).forEach((spec, idx) => {
-    const wg = new THREE.Group()
+    const res = buildWeepingWillow(spec.height, spec.radius, config.seed + idx * 31, palette)
     const baseY = heightAt(spec.x, spec.z)
-    wg.position.set(spec.x, baseY - 0.1, spec.z)
-
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.4, spec.height * 0.55, 8), trunkMat)
-    trunk.position.y = spec.height * 0.27
-    trunk.castShadow = true
-    wg.add(trunk)
-
-    const canopy = new THREE.Group()
-    canopy.position.y = spec.height * 0.62
-    for (let f = 0; f < 10; f++) {
-      const a = (f / 10) * Math.PI * 2
-      const frond = new THREE.Mesh(
-        new THREE.ConeGeometry(spec.radius * 0.38, spec.height * 0.56, 7),
-        willowMat
-      )
-      frond.position.set(Math.cos(a) * spec.radius * 0.55, -spec.height * 0.16, Math.sin(a) * spec.radius * 0.55)
-      frond.rotation.z = Math.cos(a) * 0.15
-      frond.rotation.x = -Math.sin(a) * 0.15
-      frond.castShadow = true
-      canopy.add(frond)
-    }
-    const topDome = new THREE.Mesh(new THREE.SphereGeometry(spec.radius * 0.78, 12, 10), willowMat)
-    topDome.position.y = spec.height * 0.12
-    topDome.scale.y = 0.72
-    canopy.add(topDome)
-
-    wg.add(canopy)
-    group.add(wg)
-    willowCurtains.push({ mesh: canopy, phase: idx * 1.3 })
-    colliders.push({ id: `willow-${idx}`, x: spec.x, z: spec.z, radius: 0.75 })
+    res.group.position.set(spec.x, baseY - 0.12, spec.z)
+    group.add(res.group)
+    if (res.swayTarget) willowCurtains.push({ mesh: res.swayTarget, phase: idx * 1.3 })
+    colliders.push({ id: `willow-${idx}`, x: spec.x, z: spec.z, radius: res.colliderRadius })
   })
 
-  // 2c. Garden Bushes & Water Lilies
-  const bushMat = makeGouacheMaterial('#4a8057', '#6da36e', 'foliage', {
-    shadowBounceHex: '#2f5266',
-    shadowBounceIntensity: 0.28,
-  })
+  // 2c. Garden Shrubs, Stylized Species Trees & Water Lilies
   ;(config.bushes ?? []).forEach((b, idx) => {
-    const bg = new THREE.Group()
-    bg.position.set(b.x, heightAt(b.x, b.z) - 0.05, b.z)
-    for (let p = 0; p < 3; p++) {
-      const puff = new THREE.Mesh(new THREE.SphereGeometry(0.65 - p * 0.1, 10, 8), bushMat)
-      puff.position.set((p - 1) * 0.45, 0.42 + (p % 2) * 0.18, ((idx + p) % 2 - 0.5) * 0.3)
-      puff.scale.y = 0.78
-      bg.add(puff)
-    }
-    bg.scale.setScalar(b.scale)
-    group.add(bg)
+    const res = buildStylizedTree('shrub', b.scale, config.seed + idx * 17, palette)
+    res.group.position.set(b.x, heightAt(b.x, b.z) - 0.05, b.z)
+    group.add(res.group)
   })
+
+  // Additional birch/cherry/oak trees in Monet's Garden when sky is impressionist-day
+  if (config.sky.style === 'impressionist-day') {
+    const extraTrees: Array<{ species: 'cherry' | 'birch' | 'oak'; x: number; z: number; scale: number }> = [
+      { species: 'cherry', x: -18, z: 12, scale: 1.1 },
+      { species: 'birch', x: 19, z: 12, scale: 1.15 },
+      { species: 'cherry', x: 20, z: -12, scale: 1.05 },
+      { species: 'birch', x: -20, z: -10, scale: 1.1 },
+      { species: 'oak', x: 0, z: -26, scale: 1.25 },
+      { species: 'oak', x: -14, z: -24, scale: 1.15 },
+      { species: 'cherry', x: 14, z: -25, scale: 1.1 },
+    ]
+    extraTrees.forEach((et, idx) => {
+      const res = buildStylizedTree(et.species, et.scale, config.seed + idx * 53, palette)
+      res.group.position.set(et.x, heightAt(et.x, et.z) - 0.1, et.z)
+      group.add(res.group)
+      colliders.push({ id: `garden-tree-${idx}`, x: et.x, z: et.z, radius: res.colliderRadius })
+    })
+  }
 
   const lilyGroup = new THREE.Group()
   const padMat = makeGouacheMaterial('#3e7854', '#28573b', 'foliage', {
     shadowBounceHex: '#2c5466',
     shadowBounceIntensity: 0.25,
   })
+  const padLightMat = makeGouacheMaterial('#4f8f62', '#376b48', 'foliage', {
+    shadowBounceHex: '#2c5466',
+    shadowBounceIntensity: 0.25,
+  })
   const waterLevel = water?.enabled ? water.level + 0.04 : 0
-  ;(config.waterLilies ?? []).forEach((wl) => {
+  ;(config.waterLilies ?? []).forEach((wl, idx) => {
     const lg = new THREE.Group()
     lg.position.set(wl.x, waterLevel, wl.z)
-    const pad = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.04, 12), padMat)
+    // Notched lily pad
+    const pad = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.48, 0.48, 0.035, 14, 1, false, 0, Math.PI * 1.82),
+      idx % 2 === 0 ? padMat : padLightMat
+    )
+    pad.rotation.y = idx * 1.1
     lg.add(pad)
     if (wl.flowerColor) {
       const flMat = new THREE.MeshStandardMaterial({
         color: wl.flowerColor,
         emissive: new THREE.Color(wl.flowerColor),
-        emissiveIntensity: 0.2,
-        roughness: 0.8,
+        emissiveIntensity: 0.18,
+        roughness: 0.78,
       })
-      const flower = new THREE.Mesh(new THREE.DodecahedronGeometry(0.16, 0), flMat)
-      flower.position.y = 0.1
-      lg.add(flower)
+      // Multi-petal lotus blossom
+      for (let p = 0; p < 6; p++) {
+        const a = (p / 6) * Math.PI * 2
+        const petal = new THREE.Mesh(new THREE.SphereGeometry(0.09, 6, 5), flMat)
+        petal.scale.set(0.7, 0.5, 1.45)
+        petal.position.set(Math.cos(a) * 0.1, 0.07, Math.sin(a) * 0.1)
+        petal.rotation.y = -a
+        lg.add(petal)
+      }
+      const core = new THREE.Mesh(
+        new THREE.SphereGeometry(0.06, 6, 5),
+        new THREE.MeshBasicMaterial({ color: '#ffe57f' })
+      )
+      core.position.y = 0.09
+      lg.add(core)
     }
     lg.scale.setScalar(wl.scale)
     lilyGroup.add(lg)
   })
   group.add(lilyGroup)
+
+  // Dense instanced water lily clusters across the pond (Monet 1899 signature)
+  if (water?.enabled && config.sky.style === 'impressionist-day') {
+    const instPadGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.03, 12, 1, false, 0, Math.PI * 1.84)
+    const instBloomGeo = new THREE.DodecahedronGeometry(0.14, 0)
+    instBloomGeo.scale(1.2, 0.55, 1.2)
+    const instBloomMat = new THREE.MeshStandardMaterial({
+      color: '#ffffff',
+      emissive: new THREE.Color('#5c4854'),
+      emissiveIntensity: 0.2,
+      roughness: 0.82,
+    })
+
+    const maxLilies = 135
+    const instPads = new THREE.InstancedMesh(instPadGeo, padMat, maxLilies)
+    const instBlooms = new THREE.InstancedMesh(instBloomGeo, instBloomMat, maxLilies)
+    const lilyColors = [
+      new THREE.Color('#f7a8be'),
+      new THREE.Color('#fff4db'),
+      new THREE.Color('#ffd1dc'),
+      new THREE.Color('#ffe8a3'),
+      new THREE.Color('#e6b8d9'),
+    ]
+    const lDummy = new THREE.Object3D()
+    let lPlaced = 0
+    let bPlaced = 0
+
+    // 14 organic lily clusters across the pond
+    for (let cl = 0; cl < 14 && lPlaced < maxLilies; cl++) {
+      const ca = rand() * Math.PI * 2
+      const cr = 0.15 + rand() * 0.65
+      const clX = water.centerX + Math.cos(ca) * water.radiusX * cr
+      const clZ = water.centerZ + Math.sin(ca) * water.radiusZ * cr
+      for (let k = 0; k < 10 && lPlaced < maxLilies; k++) {
+        const px = clX + (rand() - 0.5) * 4.5
+        const pz = clZ + (rand() - 0.5) * 3.2
+        const normD = Math.hypot((px - water.centerX) / water.radiusX, (pz - water.centerZ) / water.radiusZ)
+        if (normD > 0.84) continue
+
+        const sc = 0.65 + rand() * 0.75
+        lDummy.position.set(px, waterLevel, pz)
+        lDummy.rotation.set(0, rand() * 6.28, 0)
+        lDummy.scale.set(sc, 1, sc * (0.85 + rand() * 0.3))
+        lDummy.updateMatrix()
+        instPads.setMatrixAt(lPlaced++, lDummy.matrix)
+
+        if (rand() > 0.38) {
+          lDummy.position.set(px, waterLevel + 0.06, pz)
+          lDummy.scale.setScalar(sc * 0.9)
+          lDummy.updateMatrix()
+          instBlooms.setMatrixAt(bPlaced, lDummy.matrix)
+          instBlooms.setColorAt(bPlaced, lilyColors[bPlaced % lilyColors.length])
+          bPlaced++
+        }
+      }
+    }
+    instPads.count = lPlaced
+    instBlooms.count = bPlaced
+    instPads.instanceMatrix.needsUpdate = true
+    instBlooms.instanceMatrix.needsUpdate = true
+    if (instBlooms.instanceColor) instBlooms.instanceColor.needsUpdate = true
+    lilyGroup.add(instPads, instBlooms)
+  }
+
+  if (config.sky.style === 'impressionist-day') {
+    group.add(buildShorelineReedsAndFerns(config, rand))
+    group.add(buildFlowerClusters(config, rand))
+    group.add(buildGardenBackdropFoliage(config, rand))
+  }
 
   // 3. Instanced Wind-Swaying Grass Tufts
   const grassGeo = createGrassTuftGeometry()

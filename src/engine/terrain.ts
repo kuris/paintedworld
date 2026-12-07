@@ -51,18 +51,66 @@ uniform vec3 u_skyReflect;
 varying vec2 vUv;
 varying vec3 vWorldPos;
 
+float wHash(vec2 p) {
+  return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+}
+
+float wNoise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(
+    mix(wHash(i), wHash(i + vec2(1.0, 0.0)), f.x),
+    mix(wHash(i + vec2(0.0, 1.0)), wHash(i + vec2(1.0, 1.0)), f.x),
+    f.y
+  );
+}
+
+float wFbm(vec2 p) {
+  float v = 0.0;
+  float a = 0.5;
+  for (int i = 0; i < 3; i++) {
+    v += a * wNoise(p);
+    p = p * 2.07 + vec2(3.1, 7.4);
+    a *= 0.5;
+  }
+  return v;
+}
+
 void main() {
-  float ripple1 = sin(vWorldPos.x * 0.8 + vWorldPos.z * 0.5 + u_time * 1.4);
-  float ripple2 = cos(vWorldPos.x * 0.5 - vWorldPos.z * 0.9 - u_time * 1.1);
-  float wave = 0.5 + 0.5 * (ripple1 * 0.5 + ripple2 * 0.5);
-
-  vec3 col = mix(u_waterDeep, u_waterSurface, 0.35 + 0.55 * wave);
-  // Impressionist sky & willow reflection shimmer
-  col = mix(col, u_skyReflect, smoothstep(0.55, 0.95, wave) * 0.38);
-
-  // Soft edge fade
+  // Elliptical normalized distance from pond center (0 = deep center, 1 = shallow bank)
   float dist = length(vUv - 0.5) * 2.0;
-  float alpha = smoothstep(1.0, 0.72, dist) * 0.88;
+
+  // Domain-warped organic Impressionist brushstroke field (zero mechanical stripes)
+  vec2 wp = vWorldPos.xz;
+  vec2 warp = vec2(
+    wFbm(wp * 0.25 + vec2(u_time * 0.06, 0.0)),
+    wFbm(wp * 0.25 + vec2(4.2, -u_time * 0.05))
+  );
+
+  // Short horizontal lily/sky dabs + soft vertical tree reflections (like Monet 1899)
+  float hDab = wFbm(vec2(wp.x * 0.85 + warp.x * 1.8, wp.y * 2.1 + warp.y * 1.4) + vec2(u_time * 0.08, 0.0));
+  float vReflect = wFbm(vec2(wp.x * 2.4 + warp.x * 1.1, wp.y * 0.55 + warp.y * 0.9) - vec2(0.0, u_time * 0.05));
+
+  // Depth-based teal-to-olive pond base
+  vec3 shallowMoss = mix(u_waterSurface, vec3(0.42, 0.58, 0.44), 0.5);
+  vec3 col = mix(u_waterDeep, shallowMoss, smoothstep(0.22, 0.88, dist));
+
+  // Vertical willow & bridge reflections in emerald & olive-gold
+  float treeRefMask = smoothstep(0.32, 0.78, vReflect) * (0.45 + 0.55 * smoothstep(0.35, 0.9, dist));
+  col = mix(col, vec3(0.29, 0.46, 0.35), treeRefMask * 0.55);
+
+  // Lavender-blue & soft rose-pink Impressionist sky/blossom dabs
+  vec3 lavenderWater = mix(u_skyReflect, vec3(0.56, 0.63, 0.82), 0.55);
+  vec3 roseReflect = vec3(0.84, 0.65, 0.72);
+  col = mix(col, lavenderWater, smoothstep(0.46, 0.82, hDab) * 0.48);
+  col = mix(col, roseReflect, smoothstep(0.68, 0.92, hDab * vReflect * 1.4) * 0.35);
+
+  // Soft sunlit yellow-green dabs
+  col += vec3(0.82, 0.84, 0.58) * smoothstep(0.66, 0.92, vReflect * hDab * 1.35) * 0.24;
+
+  // Soft painterly shoreline alpha fade
+  float alpha = smoothstep(1.0, 0.78, dist) * 0.94;
   gl_FragColor = vec4(col, alpha);
 }
 `

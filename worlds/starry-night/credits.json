@@ -1,6 +1,13 @@
 {
-  "artworkSource": "The Museum of Modern Art (MoMA) Public Domain Archive — Vincent van Gogh, The Starry Night (1889)",
+  "artworkSource": "Wikimedia Commons — Google Art Project (The Starry Night, 1889)",
+  "sourceUrl": "https://commons.wikimedia.org/wiki/File:Van_Gogh_-_Starry_Night_-_Google_Art_Project.jpg",
+  "artist": "Vincent van Gogh",
+  "year": 1889,
+  "museum": "The Museum of Modern Art (MoMA), New York",
+  "license": "Public Domain (PD-Art / PD-old-100)",
+  "commercialUseAllowed": true,
+  "derivativesAllowed": true,
   "copyrightStatus": "Public Domain (Author died 1890)",
-  "audioLicense": "Local project procedural/royalty-free OGG audio assets reused from starrynight3d",
+  "audioLicense": "Local royalty-free/procedural OGG audio assets",
   "engineLibraries": ["three (MIT)", "react (MIT)", "vite (MIT)"]
 }

@@ -1,0 +1,55 @@
+{
+  "artworkId": "monet-water-lily-pond-1899",
+  "metadata": {
+    "title": "모네의 정원 — 수련 연못",
+    "artist": "Claude Monet",
+    "year": 1899,
+    "aspectRatio": 1.03,
+    "keywords": ["garden-pond", "japanese-bridge", "water-lilies", "weeping-willow", "impressionism"]
+  },
+  "colorProfile": {
+    "primaryPalette": ["#677858", "#546a52", "#3d5c4a", "#7d8761"],
+    "secondaryPalette": ["#5f7671", "#44665e", "#314a40", "#909277"],
+    "warmRatio": 0.38,
+    "coolRatio": 0.62,
+    "avgBrightness": 0.48,
+    "avgSaturation": 0.34,
+    "contrastStrength": "low",
+    "shadowTone": "#314a40",
+    "accentColor": "#f7a8be"
+  },
+  "styleProfile": {
+    "brushStroke": "short-soft",
+    "texture": "light-impasto",
+    "contrast": "low-medium",
+    "colorMixing": "subtle",
+    "edgeContour": "soft"
+  },
+  "composition": {
+    "horizon": "high",
+    "skyRatio": 0.08,
+    "groundRatio": 0.56,
+    "waterRatio": 0.36,
+    "symmetry": "asymmetric",
+    "focalObjects": ["japanese-bridge", "water-lilies"],
+    "layering": ["foreground wildflowers", "lily-filled pond", "japanese bridge", "weeping willow canopy"],
+    "viewElevation": "eye-level"
+  },
+  "spaceType": "garden-pond",
+  "strategy": "GardenStrategy",
+  "motifs": {
+    "primary": ["japanese-bridge", "water-lily-pond", "weeping-willow"],
+    "secondary": ["flowers", "shrubs", "reeds", "path"]
+  },
+  "densityProfile": {
+    "vegetation": "high",
+    "architecture": "low",
+    "water": "high",
+    "openSpace": "low"
+  },
+  "depthProfile": {
+    "perspectiveDepth": "moderate",
+    "layerCount": 4,
+    "cameraDistance": "medium"
+  }
+}

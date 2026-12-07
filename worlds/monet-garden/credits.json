@@ -1,6 +1,13 @@
 {
-  "artworkSource": "Public Domain Archive — Claude Monet, The Water-Lily Pond (1899) / Custom Impressionist SVG",
+  "artworkSource": "Wikimedia Commons — The Water-Lily Pond (1899)",
+  "sourceUrl": "https://commons.wikimedia.org/wiki/File:Claude_Monet,_The_Water-Lily_Pond_(National_Gallery,_London).jpg",
+  "artist": "Claude Monet",
+  "year": 1899,
+  "museum": "The National Gallery, London",
+  "license": "Public Domain (PD-Art / PD-old-100)",
+  "commercialUseAllowed": true,
+  "derivativesAllowed": true,
   "copyrightStatus": "Public Domain (Author died 1926)",
-  "audioLicense": "Local OGG assets reused from paintedworld",
+  "audioLicense": "Local royalty-free/procedural OGG audio assets",
   "engineLibraries": ["three (MIT)", "react (MIT)", "vite (MIT)"]
 }

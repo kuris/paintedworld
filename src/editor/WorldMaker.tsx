@@ -1,5 +1,9 @@
 import React, { useState } from 'react'
+import { analyzeArtworkImage, recommendStrategy } from '../analysis/analyzer'
+import type { ArtworkAnalysisResult, DensityLevel, GenerationStrategy, SpaceType } from '../analysis/types'
+import { applyAnalysisToWorld } from '../analysis/worldMapper'
 import type { BuildingSpec, PaintingWorldConfig, QualityPreset, RenderStyle } from '../engine/types'
+import { OBJECT_LIBRARY } from '../library/registry'
 
 interface Props {
   world: PaintingWorldConfig
@@ -55,24 +59,92 @@ export const WorldMaker: React.FC<Props> = ({ world, onApply, onClose }) => {
   }))
   const [extracted, setExtracted] = useState<string[]>([])
   const [showRef, setShowRef] = useState(true)
+  const [selectedLibId, setSelectedLibId] = useState(OBJECT_LIBRARY[0].id)
+  const [tab, setTab] = useState<'edit' | 'analysis'>('edit')
+  const [analysis, setAnalysis] = useState<ArtworkAnalysisResult | null>(world.analysis ?? null)
+  const [analyzing, setAnalyzing] = useState(false)
+
+  const handleRunAnalysis = async () => {
+    setAnalyzing(true)
+    const res = await analyzeArtworkImage(draft.originalImageUrl, {
+      id: draft.id,
+      title: draft.title,
+      artist: draft.artist,
+      year: Number(draft.year) || 1900,
+      spaceTypeHint: analysis?.spaceType,
+      motifsHint: analysis?.motifs.primary,
+    })
+    setAnalysis(res)
+    setAnalyzing(false)
+  }
+
+  const handleApplyAnalysis = () => {
+    if (!analysis) return
+    const updated = applyAnalysisToWorld(draft, analysis)
+    setDraft(updated)
+    onApply(updated)
+  }
+
+  const handleDownloadAnalysis = () => {
+    if (!analysis) return
+    const blob = new Blob([JSON.stringify(analysis, null, 2)], { type: 'application/json' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `${draft.id}-analysis.json`
+    a.click()
+    URL.revokeObjectURL(url)
+  }
 
   const handleExtract = async () => {
     const colors = await extractPaletteFromUrl(draft.originalImageUrl)
     setExtracted(colors)
   }
 
-  const handleAddCottage = () => {
-    const idx = draft.buildings.length + 1
-    const newB: BuildingSpec = {
-      id: `custom-${idx}`,
-      kind: 'cottage',
-      x: Math.round((Math.random() - 0.5) * 20),
-      z: Math.round((Math.random() - 0.5) * 20),
-      rotationY: 0,
-      scale: 1.0,
-      collisionRadius: 2.8,
+  const handleAddFromLibrary = (cluster = false) => {
+    const entry = OBJECT_LIBRARY.find((o) => o.id === selectedLibId) ?? OBJECT_LIBRARY[0]
+    const count = cluster ? 4 : 1
+    if (entry.category === 'architecture') {
+      const idx = draft.buildings.length + 1
+      const newB: BuildingSpec = {
+        id: `${entry.kind}-${idx}`,
+        kind: entry.kind as BuildingSpec['kind'],
+        x: Math.round((Math.random() - 0.5) * 20),
+        z: Math.round((Math.random() - 0.5) * 20),
+        rotationY: 0,
+        scale: entry.defaultScale,
+        collisionRadius: entry.defaultCollisionRadius,
+      }
+      setDraft((d) => ({ ...d, buildings: [...d.buildings, newB] }))
+    } else if (entry.kind === 'willow') {
+      const cx = Math.round((Math.random() - 0.5) * 22)
+      const cz = Math.round((Math.random() - 0.5) * 22)
+      const added = Array.from({ length: count }, (_, i) => ({
+        x: cx + (i === 0 ? 0 : Math.round((Math.random() - 0.5) * 8)),
+        z: cz + (i === 0 ? 0 : Math.round((Math.random() - 0.5) * 8)),
+        height: 9.5,
+        radius: 3.4,
+      }))
+      setDraft((d) => ({ ...d, willows: [...d.willows, ...added] }))
+    } else if (entry.kind === 'shrub') {
+      const cx = Math.round((Math.random() - 0.5) * 22)
+      const cz = Math.round((Math.random() - 0.5) * 22)
+      const added = Array.from({ length: count }, () => ({
+        x: cx + Math.round((Math.random() - 0.5) * 6),
+        z: cz + Math.round((Math.random() - 0.5) * 6),
+        scale: 1.1,
+      }))
+      setDraft((d) => ({ ...d, bushes: [...d.bushes, ...added] }))
+    } else {
+      const cx = Math.round((Math.random() - 0.5) * 22)
+      const cz = Math.round((Math.random() - 0.5) * 22)
+      const added = Array.from({ length: count }, () => ({
+        x: cx + Math.round((Math.random() - 0.5) * 7),
+        z: cz + Math.round((Math.random() - 0.5) * 7),
+        scale: entry.defaultScale,
+      }))
+      setDraft((d) => ({ ...d, oliveTrees: [...d.oliveTrees, ...added] }))
     }
-    setDraft((d) => ({ ...d, buildings: [...d.buildings, newB] }))
   }
 
   const handleRemoveBuilding = (id: string) => {
@@ -119,7 +191,154 @@ export const WorldMaker: React.FC<Props> = ({ world, onApply, onClose }) => {
         </button>
       </div>
 
+      <div className="wm-row" style={{ marginBottom: '10px' }}>
+        <button
+          className={`pill-btn ${tab === 'edit' ? 'active' : ''}`}
+          style={{ flex: 1 }}
+          onClick={() => setTab('edit')}
+        >
+          월드 편집
+        </button>
+        <button
+          className={`pill-btn ${tab === 'analysis' ? 'active' : ''}`}
+          style={{ flex: 1 }}
+          onClick={() => setTab('analysis')}
+        >
+          그림 분석 (Analysis)
+        </button>
+      </div>
+
       <div className="wm-scroll">
+        {tab === 'analysis' ? (
+          <>
+            <div className="wm-section">
+              <div className="wm-row">
+                <strong>동적 그림 분석 파이프라인</strong>
+                <button className="pill-btn active" onClick={handleRunAnalysis} disabled={analyzing}>
+                  {analyzing ? '분석 중...' : '자동 분석 실행'}
+                </button>
+              </div>
+              {analysis && (
+                <>
+                  <div className="wm-swatches">
+                    {analysis.colorProfile.primaryPalette.map((hex) => (
+                      <span key={hex} title={hex} className="wm-swatch" style={{ background: hex }} />
+                    ))}
+                  </div>
+                  <div className="wm-grid-2">
+                    <label className="wm-field">
+                      <span>공간 유형</span>
+                      <select
+                        value={analysis.spaceType}
+                        onChange={(e) => {
+                          const st = e.target.value as SpaceType
+                          setAnalysis({ ...analysis, spaceType: st, strategy: recommendStrategy(st) })
+                        }}
+                      >
+                        <option value="garden-pond">garden-pond (정원/연못)</option>
+                        <option value="village-hill">village-hill (마을/언덕)</option>
+                        <option value="interior">interior (실내)</option>
+                        <option value="cafe-street">cafe-street (거리/카페)</option>
+                        <option value="seascape">seascape (바다)</option>
+                        <option value="mountain-sky">mountain-sky (산과 하늘)</option>
+                      </select>
+                    </label>
+                    <label className="wm-field">
+                      <span>생성 전략</span>
+                      <select
+                        value={analysis.strategy}
+                        onChange={(e) =>
+                          setAnalysis({ ...analysis, strategy: e.target.value as GenerationStrategy })
+                        }
+                      >
+                        <option value="GardenStrategy">GardenStrategy</option>
+                        <option value="VillageStrategy">VillageStrategy</option>
+                        <option value="InteriorStrategy">InteriorStrategy</option>
+                        <option value="SeascapeStrategy">SeascapeStrategy</option>
+                        <option value="MountainStrategy">MountainStrategy</option>
+                        <option value="StreetStrategy">StreetStrategy</option>
+                      </select>
+                    </label>
+                  </div>
+                  <div className="wm-grid-2">
+                    <label className="wm-field">
+                      <span>붓 터치</span>
+                      <select
+                        value={analysis.styleProfile.brushStroke}
+                        onChange={(e) =>
+                          setAnalysis({
+                            ...analysis,
+                            styleProfile: {
+                              ...analysis.styleProfile,
+                              brushStroke: e.target.value as ArtworkAnalysisResult['styleProfile']['brushStroke'],
+                            },
+                          })
+                        }
+                      >
+                        <option value="short-soft">short-soft (모네)</option>
+                        <option value="bold-directional">bold-directional (고흐)</option>
+                        <option value="smooth">smooth</option>
+                      </select>
+                    </label>
+                    <label className="wm-field">
+                      <span>식생 밀도</span>
+                      <select
+                        value={analysis.densityProfile.vegetation}
+                        onChange={(e) =>
+                          setAnalysis({
+                            ...analysis,
+                            densityProfile: {
+                              ...analysis.densityProfile,
+                              vegetation: e.target.value as DensityLevel,
+                            },
+                          })
+                        }
+                      >
+                        <option value="low">low</option>
+                        <option value="medium">medium</option>
+                        <option value="high">high</option>
+                      </select>
+                    </label>
+                  </div>
+                  <label className="wm-field">
+                    <span>핵심 모티프 (쉼표 구분)</span>
+                    <input
+                      value={analysis.motifs.primary.join(', ')}
+                      onChange={(e) =>
+                        setAnalysis({
+                          ...analysis,
+                          motifs: {
+                            ...analysis.motifs,
+                            primary: e.target.value
+                              .split(',')
+                              .map((s) => s.trim())
+                              .filter(Boolean),
+                          },
+                        })
+                      }
+                    />
+                  </label>
+                  <div className="wm-obj-row">
+                    <span>
+                      하늘 {Math.round(analysis.composition.skyRatio * 100)}% · 수면{' '}
+                      {Math.round(analysis.composition.waterRatio * 100)}% · 지면{' '}
+                      {Math.round(analysis.composition.groundRatio * 100)}%
+                    </span>
+                  </div>
+                  <div className="wm-row">
+                    <button className="pill-btn active" onClick={handleApplyAnalysis}>
+                      분석 규칙 → 3D 반영
+                    </button>
+                    <button className="pill-btn" onClick={handleDownloadAnalysis}>
+                      analysis.json 저장
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
+          </>
+        ) : (
+          <>
         <div className="wm-section">
           <div className="wm-row">
             <strong>원본 명화 비교</strong>
@@ -254,12 +473,37 @@ export const WorldMaker: React.FC<Props> = ({ world, onApply, onClose }) => {
         </div>
 
         <div className="wm-section">
+          <strong>공통 오브젝트 라이브러리 ({draft.buildings.length} 건물 · {draft.willows.length} 버드나무)</strong>
           <div className="wm-row">
-            <strong>오브젝트 ({draft.buildings.length})</strong>
-            <button className="pill-btn" onClick={handleAddCottage}>
-              + 집 추가
+            <select
+              value={selectedLibId}
+              onChange={(e) => setSelectedLibId(e.target.value)}
+              style={{ flex: 1, background: 'rgba(7,15,36,0.8)', color: '#f4efe6', border: '1px solid rgba(255,255,255,0.16)', borderRadius: '8px', padding: '5px 8px', fontSize: '12px' }}
+            >
+              {OBJECT_LIBRARY.map((o) => (
+                <option key={o.id} value={o.id}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
+            <button className="pill-btn" onClick={() => handleAddFromLibrary(false)}>
+              + 배치
+            </button>
+            <button className="pill-btn" onClick={() => handleAddFromLibrary(true)}>
+              + 군락
             </button>
           </div>
+          <label className="wm-field">
+            <span>식생 밀도 ({draft.grassCount} 풀)</span>
+            <input
+              type="range"
+              min={2000}
+              max={12000}
+              step={500}
+              value={draft.grassCount}
+              onChange={(e) => setDraft({ ...draft, grassCount: Number(e.target.value) })}
+            />
+          </label>
           <div className="wm-obj-list">
             {draft.buildings.slice(0, 8).map((b) => (
               <div key={b.id} className="wm-obj-row">
@@ -273,6 +517,8 @@ export const WorldMaker: React.FC<Props> = ({ world, onApply, onClose }) => {
             ))}
           </div>
         </div>
+          </>
+        )}
       </div>
 
       <div className="wm-footer">

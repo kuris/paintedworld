@@ -15,6 +15,7 @@ const SKY_FRAG = `
 uniform float u_time;
 uniform float u_swirlSpeed;
 uniform float u_impasto;
+uniform float u_isDay;
 uniform vec3 u_skyDeep;
 uniform vec3 u_skyMid;
 uniform vec3 u_skySwirl;
@@ -100,6 +101,17 @@ void main() {
 
   // Soft horizon glow
   col = mix(col, mix(u_skySwirl, turquoise, 0.35), exp(-abs(h) * 6.0) * 0.42);
+
+  if (u_isDay > 0.5) {
+    // Soft sunlit Impressionist sky for Monet's Garden (no dark swirls)
+    vec3 dayBase = mix(u_skyMid, u_skyDeep, smoothstep(0.0, 0.85, h));
+    float softCloud = fbm(skyUV * 1.4 + vec2(t * 0.15, 0.0));
+    float dabsDay = brushDabs(skyUV + warp1 * 0.12, vec2(1.0, 0.1), 16.0);
+    dayBase = mix(dayBase, u_skySwirl, smoothstep(0.42, 0.82, softCloud) * 0.52 * skyMask);
+    dayBase = mix(dayBase, vec3(0.96, 0.94, 0.86), dabsDay * smoothstep(0.55, 0.9, softCloud) * 0.28 * skyMask);
+    dayBase = mix(dayBase, vec3(0.88, 0.93, 0.84), exp(-abs(h) * 5.0) * 0.48);
+    col = dayBase;
+  }
 
   gl_FragColor = vec4(col, 1.0);
 }
@@ -221,6 +233,7 @@ export function buildSky(config: PaintingWorldConfig): SkySystem {
     u_time: { value: 0 },
     u_swirlSpeed: { value: sky.swirlSpeed },
     u_impasto: impastoUniforms.u_impasto,
+    u_isDay: { value: sky.style === 'impressionist-day' ? 1.0 : 0.0 },
     u_skyDeep: { value: new THREE.Color(palette.skyDeep) },
     u_skyMid: { value: new THREE.Color(palette.skyMid) },
     u_skySwirl: { value: new THREE.Color(palette.skySwirl) },

@@ -8,6 +8,7 @@ import * as THREE from 'three'
  */
 export const impastoUniforms = {
   u_impasto: { value: 0.0 },
+  u_paintStyle: { value: 0.0 }, // 0.0 = Van Gogh directional impasto, 1.0 = Monet soft dappled impressionism
   u_time: { value: 0.0 },
 }
 
@@ -38,6 +39,7 @@ float impNoise(vec3 x) {
 
 const IMPASTO_FRAG_HEADER = `
 uniform float u_impasto;
+uniform float u_paintStyle;
 varying vec3 vImpastoWorldPos;
 varying vec3 vImpastoWorldNorm;
 
@@ -69,7 +71,10 @@ vec2 impastoStrokeField(vec3 wp, vec3 wn) {
 
   // Subtle organic waviness so strokes curve with the form
   float curve = impNoise2(vec2(u * 0.45, v * 0.45)) * 1.4;
-  vec2 st = vec2(u * 1.35 + curve, v * 4.2);
+  // Monet (u_paintStyle=1.0) uses shorter, softer dappled strokes instead of long directional bands
+  float lenScale = mix(1.35, 3.1, u_paintStyle);
+  float widScale = mix(4.2, 3.4, u_paintStyle);
+  vec2 st = vec2(u * lenScale + curve, v * widScale);
 
   // Multi-layered thick paint dabs
   float dab1 = impNoise2(st);
@@ -78,7 +83,7 @@ vec2 impastoStrokeField(vec3 wp, vec3 wn) {
 
   // Finite-difference derivative along stroke width for procedural impasto bump
   float dabBump = impNoise2(st + vec2(0.0, 0.14)) * 0.62 + impNoise2((st + vec2(0.0, 0.14)) * 1.85 + vec2(4.3, 1.7)) * 0.38;
-  return vec2(height, (dabBump - height) * 7.5);
+  return vec2(height, (dabBump - height) * mix(7.5, 4.2, u_paintStyle));
 }
 `
 
@@ -98,6 +103,7 @@ export function applyImpastoShader(
     if (prevCompile) prevCompile(shader, renderer)
 
     shader.uniforms.u_impasto = impastoUniforms.u_impasto
+    shader.uniforms.u_paintStyle = impastoUniforms.u_paintStyle
     shader.uniforms.u_time = impastoUniforms.u_time
 
     shader.vertexShader =
@@ -129,12 +135,12 @@ export function applyImpastoShader(
           if (u_impasto > 0.001) {
             impData = impastoStrokeField(vImpastoWorldPos, normalize(vImpastoWorldNorm));
             float paintVar = (impData.x - 0.5) * 2.0;
-            // Warm ochre/cream vs deep cobalt-teal layered paint mixing
-            vec3 warmTint = vec3(1.14, 1.07, 0.88);
-            vec3 coolTint = vec3(0.84, 0.92, 1.14);
+            // Warm ochre/cream vs deep cobalt-teal (Van Gogh) or sunlit cream vs pastel lavender (Monet)
+            vec3 warmTint = mix(vec3(1.14, 1.07, 0.88), vec3(1.10, 1.08, 0.96), u_paintStyle);
+            vec3 coolTint = mix(vec3(0.84, 0.92, 1.14), vec3(0.92, 0.95, 1.08), u_paintStyle);
             vec3 layered = diffuseColor.rgb * mix(coolTint, warmTint, clamp(impData.x, 0.0, 1.0));
-            diffuseColor.rgb = mix(diffuseColor.rgb, layered, 0.72 * u_impasto);
-            diffuseColor.rgb += paintVar * 0.065 * u_impasto;
+            diffuseColor.rgb = mix(diffuseColor.rgb, layered, mix(0.72, 0.56, u_paintStyle) * u_impasto);
+            diffuseColor.rgb += paintVar * mix(0.065, 0.04, u_paintStyle) * u_impasto;
           }`
         )
         .replace(
