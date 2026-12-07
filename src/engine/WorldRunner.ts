@@ -5,9 +5,11 @@ import { buildStorybookCharacter } from './character'
 import { resolveCollisions } from './collision'
 import { buildSky } from './sky'
 import { buildTerrain } from './terrain'
-import type { CameraMode, InteractionSpot, PaintingWorldConfig } from './types'
+import type { CameraMode, InteractionSpot, PaintingWorldConfig, RenderStyle } from './types'
 import { buildVegetation } from './vegetation'
 import { buildVillage } from './village'
+import { impastoUniforms } from './impastoShader'
+import { PainterlyPostProcessor } from './painterlyPost'
 
 export interface WorldCallbacks {
   onNearbyInteraction: (spot: InteractionSpot | null) => void
@@ -18,11 +20,15 @@ export class WorldRunner {
   private config: PaintingWorldConfig
   private container: HTMLElement
   private renderer: THREE.WebGLRenderer
+  private postProcessor: PainterlyPostProcessor
   private scene: THREE.Scene
   private camera: THREE.PerspectiveCamera
   private audio: WorldAudio
+  private elapsedTime = 0
 
   private cameraMode: CameraMode = 'third'
+  private renderStyle: RenderStyle = 'oil'
+  private intensity01 = 0.85
   private autoWalk = false
   private isSitting = false
   private activeBench: InteractionSpot | null = null
@@ -59,6 +65,11 @@ export class WorldRunner {
     this.renderer.shadowMap.enabled = true
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap
     container.appendChild(this.renderer.domElement)
+    this.postProcessor = new PainterlyPostProcessor(
+      this.renderer,
+      container.clientWidth,
+      container.clientHeight
+    )
 
     this.scene = new THREE.Scene()
     this.scene.background = new THREE.Color(config.palette.skyDeep)
@@ -275,12 +286,13 @@ export class WorldRunner {
       }
 
       // Animate living painting world
+      this.elapsedTime = elapsed
       sky.update(elapsed, dt)
       village.update(elapsed, this.playerPos)
       vegetation.update(elapsed)
       atmosphere.update(elapsed, dt)
 
-      this.renderer.render(this.scene, this.camera)
+      this.postProcessor.render(this.scene, this.camera, elapsed)
     }
 
     this.rafId = requestAnimationFrame(tick)
@@ -329,8 +341,20 @@ export class WorldRunner {
     this.camPitch = cv.pitch
   }
 
+  setRenderStyle(style: RenderStyle): void {
+    this.renderStyle = style
+    this.postProcessor.setStyle(style)
+    impastoUniforms.u_impasto.value = style === 'impasto' ? this.intensity01 : 0.0
+  }
+
+  setPainterlyIntensity(percent: number): void {
+    this.intensity01 = Math.max(0, Math.min(1, percent / 100))
+    this.postProcessor.setIntensity(this.intensity01)
+    impastoUniforms.u_impasto.value = this.renderStyle === 'impasto' ? this.intensity01 : 0.0
+  }
+
   capturePostcard(): string {
-    this.renderer.render(this.scene, this.camera)
+    this.postProcessor.render(this.scene, this.camera, this.elapsedTime)
     return this.renderer.domElement.toDataURL('image/png')
   }
 
@@ -365,6 +389,7 @@ export class WorldRunner {
     this.camera.aspect = this.container.clientWidth / this.container.clientHeight
     this.camera.updateProjectionMatrix()
     this.renderer.setSize(this.container.clientWidth, this.container.clientHeight)
+    this.postProcessor.setSize(this.container.clientWidth, this.container.clientHeight)
   }
 
   dispose(): void {
@@ -377,6 +402,7 @@ export class WorldRunner {
     window.removeEventListener('pointermove', this.onPointerMove)
     window.removeEventListener('pointerup', this.onPointerUp)
     this.audio.dispose()
+    this.postProcessor.dispose()
     this.renderer.dispose()
     this.renderer.domElement.remove()
   }

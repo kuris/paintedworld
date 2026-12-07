@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { getGouacheTexture, makeGouacheMaterial } from './gouache'
+import { applyImpastoShader } from './impastoShader'
 import type { PaintingWorldConfig } from './types'
 
 function distToPath(x: number, z: number, points: Array<[number, number]>): number {
@@ -48,7 +49,8 @@ export function buildTerrain(config: PaintingWorldConfig): THREE.Group {
 
     // Painted brushstroke variation + elevation blending
     const brush = 0.08 * Math.sin(x * 0.35 + z * 0.2) * Math.cos(z * 0.3 - x * 0.15)
-    const hNorm = Math.max(0, Math.min(1, (y + 2.0) / 11.0 + brush))
+    const patch = 0.14 * Math.sin(x * 0.09 - z * 0.07) * Math.cos(x * 0.06 + z * 0.11)
+    const hNorm = Math.max(0, Math.min(1, (y + 2.0) / 11.0 + brush + patch))
 
     if (hNorm < 0.5) {
       tmp.lerpColors(cDark, cMid, hNorm * 2.0)
@@ -72,14 +74,17 @@ export function buildTerrain(config: PaintingWorldConfig): THREE.Group {
   geo.computeVertexNormals()
 
   const paperMap = getGouacheTexture('#ffffff', '#d6e4ff', 'paper', 22)
-  const mat = new THREE.MeshStandardMaterial({
-    map: paperMap,
-    vertexColors: true,
-    roughness: 0.96,
-    metalness: 0.0,
-    emissive: new THREE.Color('#192e66'),
-    emissiveIntensity: 0.24,
-  })
+  const mat = applyImpastoShader(
+    new THREE.MeshStandardMaterial({
+      map: paperMap,
+      vertexColors: true,
+      roughness: 0.96,
+      metalness: 0.0,
+      emissive: new THREE.Color('#192e66'),
+      emissiveIntensity: 0.24,
+    }),
+    { silhouetteAmp: 0.06 }
+  )
   const terrainMesh = new THREE.Mesh(geo, mat)
   terrainMesh.receiveShadow = true
   group.add(terrainMesh)

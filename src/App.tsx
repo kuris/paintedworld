@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { StorybookUI } from './components/StorybookUI'
 import { WorldRunner } from './engine/WorldRunner'
-import type { CameraMode, InteractionSpot } from './engine/types'
+import type { CameraMode, InteractionSpot, RenderStyle } from './engine/types'
 import { STARRY_NIGHT_WORLD } from './worlds/starryNight'
 
 export const App: React.FC = () => {
@@ -11,6 +11,8 @@ export const App: React.FC = () => {
   const [fps, setFps] = useState(60)
   const [audioOn, setAudioOn] = useState(false)
   const [cameraMode, setCameraMode] = useState<CameraMode>('third')
+  const [renderStyle, setRenderStyle] = useState<RenderStyle>('oil')
+  const [painterlyIntensity, setPainterlyIntensity] = useState(85)
   const [autoWalk, setAutoWalk] = useState(false)
   const [nearbySpot, setNearbySpot] = useState<InteractionSpot | null>(null)
   const [activeStory, setActiveStory] = useState<InteractionSpot | null>(null)
@@ -43,6 +45,16 @@ export const App: React.FC = () => {
   const handleChangeCamera = useCallback((mode: CameraMode) => {
     setCameraMode(mode)
     runnerRef.current?.setCameraMode(mode)
+  }, [])
+
+  const handleChangeStyle = useCallback((style: RenderStyle) => {
+    setRenderStyle(style)
+    runnerRef.current?.setRenderStyle(style)
+  }, [])
+
+  const handleIntensityChange = useCallback((val: number) => {
+    setPainterlyIntensity(val)
+    runnerRef.current?.setPainterlyIntensity(val)
   }, [])
 
   const handleToggleAutoWalk = useCallback(() => {
@@ -89,6 +101,8 @@ export const App: React.FC = () => {
         fps={fps}
         audioOn={audioOn}
         cameraMode={cameraMode}
+        renderStyle={renderStyle}
+        painterlyIntensity={painterlyIntensity}
         autoWalk={autoWalk}
         nearbySpot={nearbySpot}
         activeStory={activeStory}
@@ -97,6 +111,8 @@ export const App: React.FC = () => {
         postcardSaved={postcardSaved}
         onToggleAudio={handleToggleAudio}
         onChangeCamera={handleChangeCamera}
+        onChangeStyle={handleChangeStyle}
+        onChangeIntensity={handleIntensityChange}
         onToggleAutoWalk={handleToggleAutoWalk}
         onClassicView={handleClassicView}
         onSavePostcard={handleSavePostcard}

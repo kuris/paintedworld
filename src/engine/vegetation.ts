@@ -51,7 +51,8 @@ function createFlameCypressGeometry(height: number, radius: number, seedOffset: 
 }
 
 /**
- * Builds a crossed soft curved grass tuft geometry (no stiff spikes).
+ * Builds a multi-segment curved botanical grass tuft geometry
+ * (replaces straight triangular blades with arching painted ribbons).
  */
 function createGrassTuftGeometry(): THREE.BufferGeometry {
   const positions: number[] = []
@@ -59,29 +60,37 @@ function createGrassTuftGeometry(): THREE.BufferGeometry {
   const uvs: number[] = []
   const indices: number[] = []
 
-  const blades = 3
+  const blades = 4
+  const segs = 3
+  let vOffset = 0
+
   for (let b = 0; b < blades; b++) {
-    const angle = (b / blades) * Math.PI
+    const angle = (b / blades) * Math.PI * 2 + 0.35
     const cos = Math.cos(angle)
     const sin = Math.sin(angle)
-    const w = 0.16
-    const h = 0.46 + (b % 2) * 0.12
-    const lean = 0.09
-    const baseIdx = b * 4
+    const baseW = 0.085
+    const h = 0.42 + (b % 3) * 0.11
+    const arch = 0.16 + (b % 2) * 0.08
 
-    // Quad tapered toward tip
-    const verts = [
-      [-w * cos, 0, -w * sin],
-      [w * cos, 0, w * sin],
-      [-w * 0.22 * cos + lean * sin, h, -w * 0.22 * sin - lean * cos],
-      [w * 0.22 * cos + lean * sin, h, w * 0.22 * sin - lean * cos],
-    ]
-    for (const v of verts) {
-      positions.push(v[0], v[1], v[2])
-      normals.push(0, 1, 0)
+    for (let s = 0; s <= segs; s++) {
+      const t = s / segs
+      const y = h * t
+      const bend = arch * t * t
+      const w = baseW * (1.0 - t * 0.88)
+      const ox = bend * cos
+      const oz = bend * sin
+
+      positions.push(ox - w * sin, y, oz + w * cos)
+      positions.push(ox + w * sin, y, oz - w * cos)
+      normals.push(0, 1, 0, 0, 1, 0)
+      uvs.push(0, t, 1, t)
     }
-    uvs.push(0, 0, 1, 0, 0, 1, 1, 1)
-    indices.push(baseIdx, baseIdx + 1, baseIdx + 2, baseIdx + 1, baseIdx + 3, baseIdx + 2)
+
+    for (let s = 0; s < segs; s++) {
+      const row = vOffset + s * 2
+      indices.push(row, row + 1, row + 2, row + 1, row + 3, row + 2)
+    }
+    vOffset += (segs + 1) * 2
   }
 
   const geo = new THREE.BufferGeometry()

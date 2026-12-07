@@ -1,4 +1,5 @@
 export type CameraMode = 'third' | 'first' | 'scenic'
+export type RenderStyle = 'classic' | 'storybook' | 'oil' | 'impasto'
 
 export interface WorldPalette {
   skyDeep: string

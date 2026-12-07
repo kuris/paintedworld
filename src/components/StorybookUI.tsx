@@ -1,5 +1,5 @@
 import React from 'react'
-import type { CameraMode, InteractionSpot, PaintingWorldConfig } from '../engine/types'
+import type { CameraMode, InteractionSpot, PaintingWorldConfig, RenderStyle } from '../engine/types'
 import { VirtualJoystick } from './VirtualJoystick'
 
 interface Props {
@@ -7,6 +7,8 @@ interface Props {
   fps: number
   audioOn: boolean
   cameraMode: CameraMode
+  renderStyle: RenderStyle
+  painterlyIntensity: number
   autoWalk: boolean
   nearbySpot: InteractionSpot | null
   activeStory: InteractionSpot | null
@@ -15,6 +17,8 @@ interface Props {
   postcardSaved: boolean
   onToggleAudio: () => void
   onChangeCamera: (mode: CameraMode) => void
+  onChangeStyle: (style: RenderStyle) => void
+  onChangeIntensity: (value: number) => void
   onToggleAutoWalk: () => void
   onClassicView: () => void
   onSavePostcard: () => void
@@ -31,11 +35,20 @@ const CAMERA_LABELS: Array<{ id: CameraMode; label: string }> = [
   { id: 'scenic', label: '풍경' },
 ]
 
+const STYLE_LABELS: Array<{ id: RenderStyle; label: string }> = [
+  { id: 'classic', label: 'Classic' },
+  { id: 'storybook', label: 'Storybook' },
+  { id: 'oil', label: 'Oil Painting' },
+  { id: 'impasto', label: 'Impasto' },
+]
+
 export const StorybookUI: React.FC<Props> = ({
   world,
   fps,
   audioOn,
   cameraMode,
+  renderStyle,
+  painterlyIntensity,
   autoWalk,
   nearbySpot,
   activeStory,
@@ -44,6 +57,8 @@ export const StorybookUI: React.FC<Props> = ({
   postcardSaved,
   onToggleAudio,
   onChangeCamera,
+  onChangeStyle,
+  onChangeIntensity,
   onToggleAutoWalk,
   onClassicView,
   onSavePostcard,
@@ -66,6 +81,31 @@ export const StorybookUI: React.FC<Props> = ({
         </div>
 
         <nav className="story-controls" aria-label="탐험 도구">
+          <div className="cam-group" role="group" aria-label="화풍 스타일">
+            {STYLE_LABELS.map((s) => (
+              <button
+                key={s.id}
+                className={`pill-btn ${renderStyle === s.id ? 'active' : ''}`}
+                onClick={() => onChangeStyle(s.id)}
+              >
+                {s.label}
+              </button>
+            ))}
+          </div>
+
+          {renderStyle !== 'classic' && (
+            <label className="intensity-pill" aria-label="유화 효과 강도">
+              <span>강도 {painterlyIntensity}%</span>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                value={painterlyIntensity}
+                onChange={(e) => onChangeIntensity(Number(e.target.value))}
+              />
+            </label>
+          )}
+
           <div className="cam-group" role="group" aria-label="카메라 시점">
             {CAMERA_LABELS.map((c) => (
               <button

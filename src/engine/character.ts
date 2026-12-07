@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { makeGouacheMaterial } from './gouache'
 
 export interface StorybookCharacter {
   group: THREE.Group
@@ -6,17 +7,32 @@ export interface StorybookCharacter {
 }
 
 /**
- * Cozy storybook traveler with a cobalt cloak, ochre scarf, rounded hat,
- * and a tiny warm hand lantern.
+ * Cozy storybook traveler with hand-painted gouache cobalt cloak, ochre scarf,
+ * rounded hat, and a tiny warm hand lantern.
  */
 export function buildStorybookCharacter(): StorybookCharacter {
   const group = new THREE.Group()
 
-  const cloakMat = new THREE.MeshStandardMaterial({ color: '#274c77', roughness: 0.85 })
-  const scarfMat = new THREE.MeshStandardMaterial({ color: '#e5b24c', roughness: 0.8 })
-  const skinMat = new THREE.MeshStandardMaterial({ color: '#f3d5b5', roughness: 0.75 })
-  const hatMat = new THREE.MeshStandardMaterial({ color: '#1b2c48', roughness: 0.85 })
-  const bootMat = new THREE.MeshStandardMaterial({ color: '#3b2920', roughness: 0.9 })
+  const cloakMat = makeGouacheMaterial('#2d588a', '#1d3c66', 'paper', {
+    shadowBounceHex: '#20366e',
+    shadowBounceIntensity: 0.32,
+  })
+  const scarfMat = makeGouacheMaterial('#edc05c', '#c79332', 'paper', {
+    shadowBounceHex: '#3b375c',
+    shadowBounceIntensity: 0.25,
+  })
+  const skinMat = makeGouacheMaterial('#f5d9ba', '#deb995', 'paper', {
+    shadowBounceHex: '#323e6b',
+    shadowBounceIntensity: 0.25,
+  })
+  const hatMat = makeGouacheMaterial('#233a63', '#162747', 'paper', {
+    shadowBounceHex: '#1c2f5e',
+    shadowBounceIntensity: 0.3,
+  })
+  const bootMat = makeGouacheMaterial('#4f382d', '#33231b', 'paper', {
+    shadowBounceHex: '#1f2d59',
+    shadowBounceIntensity: 0.25,
+  })
 
   const bodyGroup = new THREE.Group()
   group.add(bodyGroup)

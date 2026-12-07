@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { applyImpastoShader } from './impastoShader'
 
 const texCache = new Map<string, THREE.CanvasTexture>()
 
@@ -98,14 +99,17 @@ export function makeGouacheMaterial(
   baseHex: string,
   accentHex: string,
   style: GouacheStyle = 'paper',
-  options?: { repeat?: number; shadowBounceHex?: string; shadowBounceIntensity?: number }
+  options?: { repeat?: number; shadowBounceHex?: string; shadowBounceIntensity?: number; silhouetteAmp?: number }
 ): THREE.MeshStandardMaterial {
   const map = getGouacheTexture(baseHex, accentHex, style, options?.repeat ?? 1)
-  return new THREE.MeshStandardMaterial({
+  const mat = new THREE.MeshStandardMaterial({
     map,
     roughness: 0.96,
     metalness: 0.0,
     emissive: new THREE.Color(options?.shadowBounceHex ?? '#1b2e63'),
     emissiveIntensity: options?.shadowBounceIntensity ?? 0.24,
+  })
+  return applyImpastoShader(mat, {
+    silhouetteAmp: options?.silhouetteAmp ?? (style === 'foliage' ? 0.14 : style === 'roof' ? 0.06 : 0.04),
   })
 }
