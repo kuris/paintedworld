@@ -537,3 +537,96 @@ body,
   margin-top: 12px;
 }
 
+
+/* Autonomous World Maker Panel */
+.wm-auto-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.wm-overlay-box {
+  position: relative;
+  width: 100%;
+  height: 130px;
+  overflow: hidden;
+  border-radius: 8px;
+}
+
+.wm-region-rect {
+  position: absolute;
+  border: 1.5px dashed;
+  pointer-events: none;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-start;
+}
+
+.wm-region-rect span {
+  font-size: 9px;
+  background: rgba(8, 16, 38, 0.72);
+  color: #fff;
+  padding: 1px 4px;
+}
+
+.wm-mini-img {
+  width: 100%;
+  height: 82px;
+  object-fit: cover;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.wm-subscores {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  font-size: 10.5px;
+  color: rgba(244, 239, 230, 0.85);
+}
+
+.wm-chart {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.wm-bar-row {
+  display: grid;
+  grid-template-columns: 24px 1fr 78px;
+  align-items: center;
+  gap: 6px;
+  font-size: 10.5px;
+}
+
+.wm-bar-track {
+  height: 8px;
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.wm-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+}
+
+.wm-bar-fill.baseline {
+  background: #7da8e8;
+}
+
+.wm-bar-fill.accepted {
+  background: #f5cb5c;
+}
+
+.wm-bar-fill.rolled-back {
+  background: #e07a7a;
+}
+
+.wm-gap-box {
+  font-size: 11px;
+  color: #ffb4b4;
+  background: rgba(140, 35, 35, 0.25);
+  padding: 5px 8px;
+  border-radius: 6px;
+}

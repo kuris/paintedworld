@@ -47,6 +47,9 @@ export class WorldRunner {
   private rafId = 0
   private autoWalkIndex = 0
   private disposed = false
+  private lastFps = 60
+  private colliderCount = 0
+  private characterGroupRef: THREE.Group | null = null
 
   constructor(container: HTMLElement, config: PaintingWorldConfig, callbacks: WorldCallbacks) {
     this.container = container
@@ -128,6 +131,8 @@ export class WorldRunner {
     this.cameraMode = config.player.defaultCamera
 
     const colliders = [...village.colliders, ...vegetation.colliders]
+    this.colliderCount = colliders.length
+    this.characterGroupRef = character.group
     this.audio = new WorldAudio(config)
 
     // Initial player placement
@@ -164,7 +169,8 @@ export class WorldRunner {
       frames++
       fpsAccum += dt
       if (fpsAccum >= 0.5) {
-        callbacks.onTelemetry(Math.round(frames / fpsAccum))
+        this.lastFps = Math.round(frames / fpsAccum)
+        callbacks.onTelemetry(this.lastFps)
         frames = 0
         fpsAccum = 0
       }
@@ -413,6 +419,42 @@ export class WorldRunner {
   capturePostcard(): string {
     this.postProcessor.render(this.scene, this.camera, this.elapsedTime)
     return this.renderer.domElement.toDataURL('image/png')
+  }
+
+  /**
+   * Captures a clean, UI-less reference screenshot from the world's classic viewpoint
+   * (used by the Autonomous Evaluation Engine).
+   */
+  captureReferenceView(): string {
+    const prevPos = this.camera.position.clone()
+    const prevQuat = this.camera.quaternion.clone()
+    const prevCharVis = this.characterGroupRef?.visible ?? true
+
+    const cv = this.config.classicView
+    if (this.characterGroupRef) this.characterGroupRef.visible = false
+    this.camera.position.set(cv.x, cv.y, cv.z)
+    const lookTarget = new THREE.Vector3(
+      cv.x - Math.sin(cv.yaw) * Math.cos(cv.pitch) * 18,
+      cv.y + Math.sin(cv.pitch) * 18,
+      cv.z - Math.cos(cv.yaw) * Math.cos(cv.pitch) * 18
+    )
+    this.camera.lookAt(lookTarget)
+    this.postProcessor.render(this.scene, this.camera, this.elapsedTime)
+    const dataUrl = this.renderer.domElement.toDataURL('image/png')
+
+    if (this.characterGroupRef) this.characterGroupRef.visible = prevCharVis
+    this.camera.position.copy(prevPos)
+    this.camera.quaternion.copy(prevQuat)
+    return dataUrl
+  }
+
+  getQualityTelemetry(): { fps: number; colliderCount: number; hasPath: boolean; worldSize: number } {
+    return {
+      fps: this.lastFps,
+      colliderCount: this.colliderCount,
+      hasPath: this.config.terrain.pathPoints.length >= 2,
+      worldSize: this.config.terrain.size,
+    }
   }
 
   private onKeyDown = (e: KeyboardEvent) => {

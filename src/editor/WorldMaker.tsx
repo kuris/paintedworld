@@ -2,12 +2,16 @@ import React, { useState } from 'react'
 import { analyzeArtworkImage, recommendStrategy } from '../analysis/analyzer'
 import type { ArtworkAnalysisResult, DensityLevel, GenerationStrategy, SpaceType } from '../analysis/types'
 import { applyAnalysisToWorld } from '../analysis/worldMapper'
+import type { QualityTelemetryInput } from '../autonomous/evaluator'
 import type { BuildingSpec, PaintingWorldConfig, QualityPreset, RenderStyle } from '../engine/types'
 import { OBJECT_LIBRARY } from '../library/registry'
+import { AutonomousPanel } from './AutonomousPanel'
 
 interface Props {
   world: PaintingWorldConfig
   onApply: (updated: PaintingWorldConfig) => void
+  onRegisterWorld: (w: PaintingWorldConfig) => void
+  onCaptureReference: () => { imageUrl: string; telemetry: QualityTelemetryInput } | null
   onClose: () => void
 }
 
@@ -48,7 +52,13 @@ async function extractPaletteFromUrl(url: string): Promise<string[]> {
   })
 }
 
-export const WorldMaker: React.FC<Props> = ({ world, onApply, onClose }) => {
+export const WorldMaker: React.FC<Props> = ({
+  world,
+  onApply,
+  onRegisterWorld,
+  onCaptureReference,
+  onClose,
+}) => {
   const [draft, setDraft] = useState<PaintingWorldConfig>(() => ({
     ...world,
     palette: { ...world.palette },
@@ -60,7 +70,7 @@ export const WorldMaker: React.FC<Props> = ({ world, onApply, onClose }) => {
   const [extracted, setExtracted] = useState<string[]>([])
   const [showRef, setShowRef] = useState(true)
   const [selectedLibId, setSelectedLibId] = useState(OBJECT_LIBRARY[0].id)
-  const [tab, setTab] = useState<'edit' | 'analysis'>('edit')
+  const [tab, setTab] = useState<'edit' | 'analysis' | 'auto'>('edit')
   const [analysis, setAnalysis] = useState<ArtworkAnalysisResult | null>(world.analysis ?? null)
   const [analyzing, setAnalyzing] = useState(false)
 
@@ -204,12 +214,29 @@ export const WorldMaker: React.FC<Props> = ({ world, onApply, onClose }) => {
           style={{ flex: 1 }}
           onClick={() => setTab('analysis')}
         >
-          그림 분석 (Analysis)
+          그림 분석
+        </button>
+        <button
+          className={`pill-btn ${tab === 'auto' ? 'active' : ''}`}
+          style={{ flex: 1 }}
+          onClick={() => setTab('auto')}
+        >
+          자율 생성 (Auto)
         </button>
       </div>
 
       <div className="wm-scroll">
-        {tab === 'analysis' ? (
+        {tab === 'auto' ? (
+          <AutonomousPanel
+            world={draft}
+            onApplyWorld={(w) => {
+              setDraft(w)
+              onApply(w)
+            }}
+            onRegisterWorld={onRegisterWorld}
+            onCaptureReference={onCaptureReference}
+          />
+        ) : tab === 'analysis' ? (
           <>
             <div className="wm-section">
               <div className="wm-row">

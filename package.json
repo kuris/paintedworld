@@ -7,7 +7,7 @@
     "dev": "vite --host 0.0.0.0",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test": "node --test tests/world.test.mjs",
+    "test": "npx esbuild tests/autonomous.test.mjs --bundle --platform=node --format=esm --outfile=/tmp/pw_auto_test.mjs && node --test tests/world.test.mjs /tmp/pw_auto_test.mjs",
     "world:create": "node tools/world-cli.mjs create",
     "world:validate": "node tools/world-cli.mjs validate",
     "world:preview": "node tools/world-cli.mjs preview",

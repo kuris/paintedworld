@@ -21,8 +21,23 @@ export type GenerationStrategy =
 
 export type DensityLevel = 'low' | 'medium' | 'high'
 
+export interface ImageRegionAnalysis {
+  id: 'sky-upper' | 'midground-center' | 'water-lower' | 'foreground-lower' | 'foliage-sides'
+  label: string
+  bounds: { x: number; y: number; w: number; h: number } // normalized 0..1
+  dominantColor: string
+  avgBrightness: number
+  density: DensityLevel
+  orientation: 'horizontal' | 'vertical' | 'diagonal' | 'mixed'
+  depthEstimate: 'near' | 'mid' | 'far'
+  importance: number // 0..1
+  confidence: number // 0..1
+}
+
 export interface ArtworkAnalysisResult {
   artworkId: string
+  imageHash?: string
+  regions?: ImageRegionAnalysis[]
   metadata: {
     title: string
     artist: string
@@ -75,4 +90,39 @@ export interface ArtworkAnalysisResult {
     layerCount: number
     cameraDistance: 'close' | 'medium' | 'far'
   }
+}
+
+export interface ReasoningResult {
+  artworkId: string
+  primaryElements: string[]
+  requiredElements: string[]
+  optionalElements: string[]
+  spaceType: SpaceType
+  recommendedStrategy: GenerationStrategy
+  requiredGenerators: string[]
+  recommendedMaterial: 'gouache' | 'impasto' | 'hybrid-alpha'
+  recommendedRenderStyle: 'classic' | 'storybook' | 'oil' | 'impasto'
+  estimatedDifficulty: 'low' | 'medium' | 'high'
+  capabilityGaps: string[]
+  rationale: string[]
+}
+
+export interface WorldGenerationPlan {
+  worldId: string
+  representationMode:
+    | 'procedural-mesh'
+    | 'textured-mesh'
+    | 'painterly-billboard'
+    | 'layered-vegetation'
+    | 'artwork-texture'
+    | 'hybrid-3d'
+  skyStyle: 'painterly-swirling' | 'impressionist-day'
+  paintStyle: 'van-gogh' | 'monet'
+  hasWater: boolean
+  waterRatio: number
+  skyRatio: number
+  vegetationDensity: DensityLevel
+  architectureDensity: DensityLevel
+  grassCount: number
+  expectedCostScore: 'low' | 'medium' | 'high'
 }

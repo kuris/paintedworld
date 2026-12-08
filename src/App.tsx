@@ -130,6 +130,24 @@ export const App: React.FC = () => {
     setActiveWorld(updated)
   }, [])
 
+  const handleRegisterWorld = useCallback((newWorld: PaintingWorldConfig) => {
+    setWorlds((prev) =>
+      prev.some((w) => w.id === newWorld.id)
+        ? prev.map((w) => (w.id === newWorld.id ? newWorld : w))
+        : [...prev, newWorld]
+    )
+    setActiveWorld(newWorld)
+  }, [])
+
+  const handleCaptureReference = useCallback(() => {
+    const r = runnerRef.current
+    if (!r) return null
+    return {
+      imageUrl: r.captureReferenceView(),
+      telemetry: r.getQualityTelemetry(),
+    }
+  }, [])
+
   return (
     <main className="painted-world-shell">
       <div ref={mountRef} className="world-canvas-mount" />
@@ -178,9 +196,10 @@ export const App: React.FC = () => {
 
       {showEditor && (
         <WorldMaker
-          key={activeWorld.id}
           world={activeWorld}
           onApply={handleApplyEditor}
+          onRegisterWorld={handleRegisterWorld}
+          onCaptureReference={handleCaptureReference}
           onClose={() => setShowEditor(false)}
         />
       )}

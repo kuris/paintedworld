@@ -1,4 +1,19 @@
-import type { ArtworkAnalysisResult, GenerationStrategy, SpaceType } from './types'
+import type { ArtworkAnalysisResult, GenerationStrategy, ImageRegionAnalysis, SpaceType } from './types'
+
+const analysisCache = new Map<string, ArtworkAnalysisResult>()
+
+export function clearAnalysisCache(): void {
+  analysisCache.clear()
+}
+
+export function computePixelHash(data: Uint8ClampedArray): string {
+  let h = 2166136261
+  for (let i = 0; i < data.length; i += 16) {
+    h ^= data[i]
+    h = Math.imul(h, 16777619)
+  }
+  return (h >>> 0).toString(16)
+}
 
 export interface AnalysisHints {
   id: string
@@ -62,6 +77,12 @@ export async function analyzeArtworkImage(
       const ctx = canvas.getContext('2d')!
       ctx.drawImage(img, 0, 0, w, h)
       const data = ctx.getImageData(0, 0, w, h).data
+      const imageHash = `${hints.id}:${computePixelHash(data)}`
+      const cached = analysisCache.get(imageHash)
+      if (cached) {
+        resolve(cached)
+        return
+      }
 
       let warmCount = 0
       let coolCount = 0
@@ -136,8 +157,58 @@ export async function analyzeArtworkImage(
         hints.spaceTypeHint ?? (waterRatio > 0.24 ? 'garden-pond' : 'village-hill')
       const strategy = recommendStrategy(spaceType)
 
-      resolve({
+      // Regional segmentation analysis across 5 semantic canvas zones
+      const regionDefs: Array<{
+        id: ImageRegionAnalysis['id']
+        label: string
+        bounds: { x: number; y: number; w: number; h: number }
+        depth: ImageRegionAnalysis['depthEstimate']
+        imp: number
+      }> = [
+        { id: 'sky-upper', label: '상단 하늘/수관', bounds: { x: 0, y: 0, w: 1, h: 0.3 }, depth: 'far', imp: 0.9 },
+        { id: 'midground-center', label: '중경 핵심 영역', bounds: { x: 0.2, y: 0.28, w: 0.6, h: 0.35 }, depth: 'mid', imp: 1.0 },
+        { id: 'foliage-sides', label: '좌우 프레임 식생', bounds: { x: 0, y: 0.15, w: 0.25, h: 0.65 }, depth: 'near', imp: 0.78 },
+        { id: 'water-lower', label: '하단 수면/반사', bounds: { x: 0.1, y: 0.52, w: 0.8, h: 0.3 }, depth: 'mid', imp: 0.85 },
+        { id: 'foreground-lower', label: '전경 지면/꽃', bounds: { x: 0, y: 0.78, w: 1, h: 0.22 }, depth: 'near', imp: 0.82 },
+      ]
+
+      const regions: ImageRegionAnalysis[] = regionDefs.map((rd) => {
+        let rr = 0, rg = 0, rb = 0, rCnt = 0, rEdge = 0, rBright = 0
+        const x0 = Math.floor(rd.bounds.x * w)
+        const y0 = Math.floor(rd.bounds.y * h)
+        const x1 = Math.min(w - 1, Math.floor((rd.bounds.x + rd.bounds.w) * w))
+        const y1 = Math.min(h - 1, Math.floor((rd.bounds.y + rd.bounds.h) * h))
+        for (let yy = y0; yy < y1; yy++) {
+          for (let xx = x0; xx < x1; xx++) {
+            const idx = (yy * w + xx) * 4
+            const pr = data[idx], pg = data[idx + 1], pb = data[idx + 2]
+            rr += pr; rg += pg; rb += pb
+            rBright += (pr * 0.299 + pg * 0.587 + pb * 0.114) / 255
+            const idxR = (yy * w + Math.min(w - 1, xx + 1)) * 4
+            rEdge += (Math.abs(pr - data[idxR]) + Math.abs(pg - data[idxR + 1]) + Math.abs(pb - data[idxR + 2])) / 765
+            rCnt++
+          }
+        }
+        const n = Math.max(1, rCnt)
+        const regEdge = rEdge / n
+        return {
+          id: rd.id,
+          label: rd.label,
+          bounds: rd.bounds,
+          dominantColor: rgbToHex(rr / n, rg / n, rb / n),
+          avgBrightness: Number((rBright / n).toFixed(2)),
+          density: regEdge > 0.14 ? 'high' : regEdge > 0.08 ? 'medium' : 'low',
+          orientation: rd.id === 'water-lower' ? 'horizontal' : rd.id === 'foliage-sides' ? 'vertical' : 'mixed',
+          depthEstimate: rd.depth,
+          importance: rd.imp,
+          confidence: Number(Math.min(0.95, 0.65 + regEdge * 1.4).toFixed(2)),
+        }
+      })
+
+      const result: ArtworkAnalysisResult = {
         artworkId: hints.id,
+        imageHash,
+        regions,
         metadata: {
           title: hints.title,
           artist: hints.artist,
@@ -190,7 +261,9 @@ export async function analyzeArtworkImage(
           layerCount: 4,
           cameraDistance: spaceType === 'garden-pond' ? 'medium' : 'far',
         },
-      })
+      }
+      analysisCache.set(imageHash, result)
+      resolve(result)
     }
 
     img.onerror = () => {
